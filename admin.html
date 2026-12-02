@@ -599,6 +599,10 @@ const permErr = (what) => (err) => {
     ? `<b>${what}</b> 데이터를 불러오지 못했습니다(로그인 연결 끊김). ${RELOAD_HINT}<br><span style="font-size:12px;opacity:.8">새로고침해도 계속되면 Firebase 콘솔에서 Firestore 보안규칙을 「설정파일/Firestore_보안규칙.txt」 내용으로 다시 게시해주세요.</span>`
     : `<b>${what}</b> 데이터를 불러오지 못했습니다: ${esc(err.message)} — ${RELOAD_HINT}`;
 };
+// 데이터 비교용 지문: 저장 시각처럼 서버가 나중에 채우는 값은 빼고 비교
+const SIG_SKIP = new Set(["updatedAt", "updatedBy", "syncedAt", "createdAt"]);
+const docSig = (x) => JSON.stringify(x, (k, v) => (SIG_SKIP.has(k) ? undefined : v));
+let memberSigs = new Map(), memberMetaSig = "", appsSig = "";
 // 지난 시즌(여름 등)을 볼 때 한 번만 전체 신청 · 윈터스쿨을 불러와 실시간으로 이어서 봅니다
 let pastLoaded = false;
 function loadPastSeasons() {
@@ -625,6 +629,9 @@ function subscribe() {
   unsubs.push(onSnapshot(query(collection(db, "applications"), where("season", "==", SEASON)), (s) => {
     if (pastLoaded) return;
     APPS = s.docs.map((d) => ({ ...d.data(), id: d.id }));
+    const sg = APPS.map(docSig).join("\n");
+    if (sg === appsSig) return; // 서버 저장 확인만 온 경우 → 다시 그리지 않음
+    appsSig = sg;
     refresh();
   }, permErr("특강 신청")));
   unsubs.push(onSnapshot(query(collection(db, "winterSchool"), where("season", "==", SEASON)), (s) => {
@@ -638,18 +645,28 @@ function subscribe() {
     refresh();
   }, permErr("안내문")));
   unsubs.push(onSnapshot(query(collection(db, "members"), where("season", "==", SEASON)), (s) => {
+    const hadErr = !!membersErr;
     membersErr = null; snapOk();
     MEMBERS = []; MEMBER_META = {};
+    // 학생별로 내용이 실제로 바뀌었는지 비교 (저장 시각 같은 값은 빼고) → 바뀐 학생만 다시 그림
+    const prev = memberSigs, sigs = new Map(), changed = [];
+    let metaSig = "";
     s.docs.forEach((d) => {
       const x = { ...d.data(), id: d.id };
-      if (d.id.startsWith("_meta")) { MEMBER_META[x.season || ""] = x; return; }
+      if (d.id.startsWith("_meta")) { MEMBER_META[x.season || ""] = x; metaSig += docSig(x); return; }
       if (isExcluded(x.mainClass)) return;
       x.teacher = dispTeacher(x.teacher);
       x.classes = (x.classes || []).filter((c) => !isExcluded(c.name)).map((c) => ({ ...c, teacher: dispTeacher(c.teacher) }));
-      MEMBERS.push(applyTeacherFix(x));
+      const m = applyTeacherFix(x);
+      MEMBERS.push(m);
+      const sg = docSig(m); sigs.set(m.id, sg);
+      if (prev.get(m.id) !== sg) changed.push(m.id);
     });
+    const structural = hadErr || !membersLoaded || sigs.size !== prev.size || [...prev.keys()].some((k) => !sigs.has(k)) || metaSig !== memberMetaSig;
+    memberSigs = sigs; memberMetaSig = metaSig;
     membersLoaded = true;
-    refresh();
+    if (!structural && !changed.length) return; // 서버 저장 확인 등 내용 변화 없음 → 다시 그리지 않음
+    refresh({ members: structural || changed.length > 30 ? "all" : changed });
   }, (err) => {
     permErr("인원현황")(err);
     // 자동 재연결 중이면 기존 화면을 그대로 두고, 재연결을 포기했을 때만 오류 화면을 보여줍니다
@@ -702,6 +719,7 @@ function showTab(tab) {
   $$("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === tab));
   $$(".panel").forEach((p) => p.classList.toggle("on", p.id === `p-${tab}`));
   if (tab === "archive") loadPastSeasons();
+  renderTabIfDirty(tab); // 보이지 않는 동안 바뀐 탭은 열 때 그림
 }
 const parseRoute = (h = location.hash) => { const [tab, nid] = decodeURIComponent(h.replace(/^#/, "")).split("/"); return { tab: tab || TABS[0], nid: nid || "" }; };
 const routeHash = (tab, nid) => `#${tab}${nid ? "/" + encodeURIComponent(nid) : ""}`;
@@ -747,11 +765,28 @@ $$("#tabs button").forEach((b) => b.onclick = () => {
 window.addEventListener("beforeunload", (e) => { if ($("#nEditView").style.display === "block" && noticeDirty()) { e.preventDefault(); e.returnValue = ""; } });
 
 let refreshQueued = false;
-function refresh() {
+/* 화면 다시 그리기 (속도 개선)
+   - 지금 보고 있는 탭만 그리고, 나머지 탭은 눌렀을 때 그림
+   - 인원현황에서 몇 명만 바뀌었으면 그 학생 줄만 고침 */
+const TAB_RENDER = {
+  people: () => renderPeople(), roster: () => renderRoster(), teachers: () => renderTeachers(), winter: () => renderWinter(),
+  notices: () => renderNoticeList(), courses: () => renderCourses(), archive: () => renderArchive(), settings: () => { if (!settingsDirty) renderSettings(); }
+};
+const dirtyTabs = new Set(Object.keys(TAB_RENDER));
+const currentTab = () => { const b = $("#tabs button.on"); return b ? b.dataset.tab : "people"; };
+function renderTabIfDirty(tab) { if (dirtyTabs.has(tab) && TAB_RENDER[tab]) { dirtyTabs.delete(tab); TAB_RENDER[tab](); } }
+let refreshOther = false, peopleRows = null; // peopleRows: 바뀐 인원현황 학생 id 모음, "all" = 전체
+function refresh(why = {}) {
+  if (why.members) {
+    if (why.members === "all" || peopleRows === "all") peopleRows = "all";
+    else { peopleRows = peopleRows || new Set(); why.members.forEach((id) => peopleRows.add(id)); }
+  } else refreshOther = true;
   if (refreshQueued) return;
   refreshQueued = true;
   requestAnimationFrame(() => {
     refreshQueued = false;
+    const rows = peopleRows, other = refreshOther;
+    peopleRows = null; refreshOther = false;
     fillSeasonSelect($("#rSeason"), ui.rSeason);
     fillSeasonSelect($("#wSeason"), ui.wSeason);
     fillSeasonSelect($("#cSeason"), ui.cSeason);
@@ -762,8 +797,11 @@ function refresh() {
     $("#cPeople").textContent = MEMBERS.filter((m) => seasonOf(m) === SEASON && m.active !== false).length;
     { const b = buildColumns(SEASON); $("#cRoster").textContent = [...b.cols, b.orphan].reduce((n, x) => n + x.apps.filter((a) => !isCancel(a)).length + x.mem.length, 0); }
     ONLINE = computeOnline(SEASON);
-    renderPeople(); renderRoster(); renderTeachers(); renderWinter(); renderNoticeList(); renderCourses(); renderArchive();
-    if (!settingsDirty) renderSettings();
+    const cur = currentTab();
+    Object.keys(TAB_RENDER).forEach((t) => dirtyTabs.add(t));
+    // 인원현황: 몇 명만 바뀌었으면 그 줄만 고치기
+    if (cur === "people" && !other && rows && rows !== "all" && patchPeopleRows(rows)) dirtyTabs.delete("people");
+    renderTabIfDirty(cur);
   });
 }
 
@@ -851,7 +889,110 @@ function renderPeople() {
   $("#pMeta").innerHTML = (meta.fileName ? `<span>📄 <b>${esc(meta.fileName)}</b> 기준 · ${esc(upAt)} 업로드 · 재원생 ${active.length}명${meta.hmOnly ? ` <span class="hint">(클라이매쓰 · 과학고 대비 · 면접대비 · 기출 모의고사 반만 수강 ${meta.hmOnly}명 제외)</span>` : ""}</span>` : `<span class="hint">아직 배치생 리스트가 없습니다. 오른쪽 위 <b>[배치생 리스트 업로드]</b>로 엑셀 파일을 올려주세요.</span>`)
     + `<span class="sp" style="flex:1"></span>${due("due1", "1차 확정 입력 마감")}${due("due2", "2차")}${due("due3", "수강확정")}`;
 
-  // 통계 (선생님 선택 시 그 선생님 기준)
+  renderPeopleStats(active);
+
+  if (membersErr && membersErr.code === "permission-denied") {
+    root.innerHTML = `<div class="empty card">인원현황을 불러오지 못했습니다. (로그인 연결이 잠깐 끊겼습니다)<br><b>Ctrl + Shift + R</b> 로 새로고침해 주세요.<br><button type="button" class="btn" onclick="location.reload()" style="margin-top:12px">지금 새로고침</button><br><span style="font-size:12px;opacity:.75">새로고침해도 계속되면 관리자에게 알려주세요. (Firestore 보안규칙 확인 필요)</span></div>`;
+    return;
+  }
+  if (!membersLoaded) { root.innerHTML = `<div class="empty">불러오는 중…</div>`; return; }
+  if (!all.length) { root.innerHTML = `<div class="empty card">배치생 리스트를 올리면 담임 선생님별 학생 명단이 만들어집니다.<br><span class="hint">[HM] 클라이매쓰 · 과학고 대비 · 면접대비 · 기출 예상 모의고사 반은 빠지고, 정규반 · PL반 · 단과 순으로 담임이 정해집니다.</span></div>`; return; }
+
+  REC = { list: recList() };
+  const term = ui.pSearch.trim();
+  const table = (rows) => `<div class="p-scroll"><table class="pt">
+      <colgroup><col style="width:30px"><col style="width:96px"><col style="width:44px"><col style="width:36px"><col style="width:84px"><col style="width:230px"><col style="width:120px"><col style="width:250px"><col style="width:60px"><col style="width:60px"><col style="width:68px"><col></colgroup>
+      <thead><tr><th></th><th>이름</th><th>학년</th><th>성별</th><th>학교</th><th>클래스(담임반)</th><th>1월 반명</th><th>추천특강</th><th style="text-align:center">1차</th><th style="text-align:center">2차</th><th style="text-align:center">수강확정</th><th>특이사항</th></tr></thead>
+      <tbody>${rows.map((m, i) => peopleRow(m, i, term)).join("")}</tbody></table></div>`;
+
+  const shown = teachers.filter((t) => ui.pTeacher === "all" || t === ui.pTeacher);
+  let lastHall = -1;
+  let html = shown.map((t) => {
+    const ms = active.filter((m) => (m.teacher || "미지정") === t);
+    const rows = ms.filter(peopleFilter).sort((a, b) => a.mainClass.localeCompare(b.mainClass, "ko") || a.name.localeCompare(b.name, "ko"));
+    if (!rows.length) return "";
+    const [bg, bd] = T_COLORS[teachers.indexOf(t) % T_COLORS.length];
+    const h = teacherHall(t);
+    const hallHead = ui.pTeacher === "all" && h !== lastHall && h < 2 ? `<div class="hall-h" style="margin-top:${lastHall < 0 ? 4 : 30}px"><img src="${HALLS[h].logo}" alt="">${HALLS[h].name} <span class="hint">${teachers.filter((x) => teacherHall(x) === h).length}명 선생님 · 학생 ${active.filter((m) => teacherHall(m.teacher || "미지정") === h).length}명</span></div>` : "";
+    lastHall = h;
+    return hallHead + `<div class="p-sec" data-t="${esc(t)}"><div class="p-sec-h" style="background:${bg};border-left:5px solid ${bd}">${esc(t)} ${t === "미지정" ? "" : "선생님"} <span class="hint">${ms.length}명${rows.length !== ms.length ? ` 중 ${rows.length}명 표시` : ""}</span>
+      <span class="prog">${progText(ms)}</span></div>${table(rows)}</div>`;
+  }).join("");
+  const gone = all.filter((m) => m.active === false && (ui.pTeacher === "all" || (m.teacher || "미지정") === ui.pTeacher)).filter(peopleFilter);
+  if (gone.length) html += `<div class="p-sec"><div class="p-sec-h" style="background:#F4F4F7;border-left:5px solid #B8B8BE">최신 배치생 리스트에서 빠진 학생 <span class="hint">${gone.length}명 · 입력한 내용은 보관됩니다</span></div>${table(gone)}</div>`;
+  const um = ONLINE.unmatched;
+  const umHtml = um.length && ui.pTeacher === "all" ? `<div class="t-warn" style="margin-top:0"><b>⚠ 인원현황에서 찾지 못한 재원생 온라인 신청 ${um.length}건</b> <span class="hint">이름·학년이 배치생 리스트와 다르거나 리스트에 없는 학생입니다. 이름을 눌러 신청 정보를 고치거나 '외부생'으로 바꿔주세요.</span>
+    <ul>${um.map(({ a, label }) => `<li><a href="javascript:void 0" data-app="${a.id}"><b>${esc(a.studentName)}</b></a> ${esc(shortSchool(a.school))} ${esc(a.grade || "")} · ${esc(label)}</li>`).join("")}</ul></div>` : "";
+  root.innerHTML = umHtml + (html || `<div class="empty card">조건에 맞는 학생이 없습니다.</div>`);
+  $$("[data-app]", root).forEach((el) => el.onclick = () => editApp(el.dataset.app));
+}
+
+// 선생님별 진행 상황 (제목 줄 오른쪽)
+const progText = (ms) => `1차 입력 ${ms.filter((m) => m.c1).length}/${ms.length} · 2차 ${ms.filter((m) => m.c2).length} · 수강확정 O ${ms.filter((m) => m.final === "O").length}`;
+
+// 학생 한 줄. 추천특강 칸은 가볍게: 고른 특강 하나만 넣어 두고, 칸을 누를 때 전체 목록을 채움
+let REC = { list: [] };
+function peopleRow(m, i, term = "") {
+  const st = memberStage(m);
+  const needRec = st && (!m.recommend || m.recommend === "none");
+  const others = (m.classes || []).slice(1);
+  const rv = m.recommend || "";
+  return `<tr data-id="${m.id}" class="${m.active === false ? "out" : ""} ${memberConflict(m) ? "cf" : ""} ${term && m.name.includes(term) ? "hit" : ""}">
+      <td class="n">${i + 1}</td>
+      <td class="nm" title="ID ${esc(m.sid)}">${esc(m.name)}${st && !needRec ? stgBadge(st) : ""}</td>
+      <td>${esc(m.grade || "")}</td>
+      <td>${esc(m.gender || "")}</td>
+      <td title="${esc(m.school)}">${esc(shortSchool(m.school))}</td>
+      <td class="cl">${esc(m.mainClass)}${others.map((c) => `<small>+ ${esc(c.name)}${c.teacher && c.teacher !== m.teacher ? ` (${esc(c.teacher)})` : ""}</small>`).join("")}</td>
+      <td><input class="pin" data-f="janClass" value="${esc(m.janClass || "")}" placeholder="1월 반명"></td>
+      <td><select class="psel ${rv ? "" : "blank"}" data-f="recommend" data-lazy="1"><option value="${esc(rv)}" selected>${esc(rv ? recLabel(rv, REC.list) : "추천특강 선택")}</option></select>${needRec && !(ONLINE.byMember.get(m.id) || []).length ? `<span class="warn">특강을 골라야 특강 명단에 들어갑니다</span>` : ""}${onlineHtml(m)}</td>
+      <td style="text-align:center">${oxSelect("c1", m.c1)}</td>
+      <td style="text-align:center">${oxSelect("c2", m.c2)}</td>
+      <td style="text-align:center">${oxSelect("final", m.final)}</td>
+      <td><input class="pin" data-f="memo" value="${esc(m.memo || "")}" placeholder="특이사항"></td>
+    </tr>`;
+}
+// 추천특강 칸을 누르거나 키보드로 들어오면 그때 전체 목록 채우기
+function fillRecSelect(sel) {
+  if (!sel || !sel.dataset.lazy) return;
+  const v = sel.value;
+  sel.innerHTML = recOptions(REC.list.length ? REC.list : (REC.list = recList()), v);
+  sel.value = v;
+  delete sel.dataset.lazy;
+}
+["mousedown", "focusin", "keydown", "touchstart"].forEach((ev) => $("#pRoot").addEventListener(ev, (e) => { if (e.target.matches && e.target.matches("select[data-lazy]")) fillRecSelect(e.target); }, { capture: true, passive: true }));
+
+// 바뀐 학생 줄만 다시 그리기. 표 전체를 다시 그려야 하면 false
+function patchPeopleRows(ids) {
+  if (!membersLoaded || membersErr || ui.pView !== "all" || ui.pSearch.trim() || !$("#pRoot .pt")) return false;
+  const root = $("#pRoot");
+  const touched = new Set();
+  for (const id of ids) {
+    const m = MEMBERS.find((x) => x.id === id);
+    const tr = root.querySelector(`tr[data-id="${CSS.escape(id)}"]`);
+    if (!m) return false;
+    if (!tr) { if (ui.pTeacher === "all" || (m.teacher || "미지정") === ui.pTeacher) return false; continue; }
+    const sec = tr.closest(".p-sec");
+    if (sec && sec.dataset.t && sec.dataset.t !== (m.teacher || "미지정")) return false; // 담임이 바뀐 경우
+    const ae = document.activeElement;
+    const focusF = ae && tr.contains(ae) ? ae.dataset.f : null;
+    if (focusF && ae.tagName === "INPUT") { pendingPeople = true; continue; } // 입력 중인 줄은 입력이 끝난 뒤 그림
+    const idx = (+tr.querySelector(".n").textContent || 1) - 1;
+    tr.insertAdjacentHTML("afterend", peopleRow(m, idx));
+    const nt = tr.nextElementSibling;
+    tr.remove();
+    if (focusF) { const el = nt.querySelector(`[data-f="${focusF}"]`); if (el) el.focus({ preventScroll: true }); }
+    touched.add(m.teacher || "미지정");
+  }
+  // 위쪽 숫자 · 선생님별 진행 상황만 새로 계산
+  const active = seasonMembers(SEASON).filter((m) => m.active !== false);
+  renderPeopleStats(active);
+  touched.forEach((t) => { const sec = [...root.querySelectorAll(".p-sec[data-t]")].find((s) => s.dataset.t === t); const p = sec && sec.querySelector(".prog"); if (p) p.textContent = progText(active.filter((m) => (m.teacher || "미지정") === t)); });
+  return true;
+}
+
+// 통계 (선생님 선택 시 그 선생님 기준)
+function renderPeopleStats(active) {
   const scope = active.filter((m) => ui.pTeacher === "all" || (m.teacher || "미지정") === ui.pTeacher);
   const n = (f) => scope.filter(f).length;
   const placed = scope.filter((m) => { const st = memberStage(m); return st && m.recommend && m.recommend !== "none"; }).length;
@@ -866,61 +1007,6 @@ function renderPeople() {
     <div class="stat"><b>${placed}</b><span>특강 명단 반영</span></div>
     <div class="stat"><b>${n((m) => (ONLINE.byMember.get(m.id) || []).length > 0)}</b><span>온라인 신청</span></div>
     <div class="stat" style="${n(memberConflict) ? "border-color:#f3c2c4;background:var(--red-p)" : ""}"><b style="color:var(--red)">${n(memberConflict)}</b><span>⚠ 확인 필요</span></div>`;
-
-  if (membersErr && membersErr.code === "permission-denied") {
-    root.innerHTML = `<div class="empty card">인원현황을 불러오지 못했습니다. (로그인 연결이 잠깐 끊겼습니다)<br><b>Ctrl + Shift + R</b> 로 새로고침해 주세요.<br><button type="button" class="btn" onclick="location.reload()" style="margin-top:12px">지금 새로고침</button><br><span style="font-size:12px;opacity:.75">새로고침해도 계속되면 관리자에게 알려주세요. (Firestore 보안규칙 확인 필요)</span></div>`;
-    return;
-  }
-  if (!membersLoaded) { root.innerHTML = `<div class="empty">불러오는 중…</div>`; return; }
-  if (!all.length) { root.innerHTML = `<div class="empty card">배치생 리스트를 올리면 담임 선생님별 학생 명단이 만들어집니다.<br><span class="hint">[HM] 클라이매쓰 · 과학고 대비 · 면접대비 · 기출 예상 모의고사 반은 빠지고, 정규반 · PL반 · 단과 순으로 담임이 정해집니다.</span></div>`; return; }
-
-  const list = recList();
-  const term = ui.pSearch.trim();
-  const rowHtml = (m, i) => {
-    const st = memberStage(m);
-    const needRec = st && (!m.recommend || m.recommend === "none");
-    const others = (m.classes || []).slice(1);
-    return `<tr data-id="${m.id}" class="${m.active === false ? "out" : ""} ${memberConflict(m) ? "cf" : ""} ${term && m.name.includes(term) ? "hit" : ""}">
-      <td class="n">${i + 1}</td>
-      <td class="nm" title="ID ${esc(m.sid)}">${esc(m.name)}${st && !needRec ? stgBadge(st) : ""}</td>
-      <td>${esc(m.grade || "")}</td>
-      <td>${esc(m.gender || "")}</td>
-      <td title="${esc(m.school)}">${esc(shortSchool(m.school))}</td>
-      <td class="cl">${esc(m.mainClass)}${others.map((c) => `<small>+ ${esc(c.name)}${c.teacher && c.teacher !== m.teacher ? ` (${esc(c.teacher)})` : ""}</small>`).join("")}</td>
-      <td><input class="pin" data-f="janClass" value="${esc(m.janClass || "")}" placeholder="1월 반명"></td>
-      <td><select class="psel ${m.recommend ? "" : "blank"}" data-f="recommend">${recOptions(list, m.recommend || "")}</select>${needRec && !(ONLINE.byMember.get(m.id) || []).length ? `<span class="warn">특강을 골라야 특강 명단에 들어갑니다</span>` : ""}${onlineHtml(m)}</td>
-      <td style="text-align:center">${oxSelect("c1", m.c1)}</td>
-      <td style="text-align:center">${oxSelect("c2", m.c2)}</td>
-      <td style="text-align:center">${oxSelect("final", m.final)}</td>
-      <td><input class="pin" data-f="memo" value="${esc(m.memo || "")}" placeholder="특이사항"></td>
-    </tr>`;
-  };
-  const table = (rows) => `<div class="p-scroll"><table class="pt">
-      <colgroup><col style="width:30px"><col style="width:96px"><col style="width:44px"><col style="width:36px"><col style="width:84px"><col style="width:230px"><col style="width:120px"><col style="width:250px"><col style="width:60px"><col style="width:60px"><col style="width:68px"><col></colgroup>
-      <thead><tr><th></th><th>이름</th><th>학년</th><th>성별</th><th>학교</th><th>클래스(담임반)</th><th>1월 반명</th><th>추천특강</th><th style="text-align:center">1차</th><th style="text-align:center">2차</th><th style="text-align:center">수강확정</th><th>특이사항</th></tr></thead>
-      <tbody>${rows.map(rowHtml).join("")}</tbody></table></div>`;
-
-  const shown = teachers.filter((t) => ui.pTeacher === "all" || t === ui.pTeacher);
-  let lastHall = -1;
-  let html = shown.map((t) => {
-    const ms = active.filter((m) => (m.teacher || "미지정") === t);
-    const rows = ms.filter(peopleFilter).sort((a, b) => a.mainClass.localeCompare(b.mainClass, "ko") || a.name.localeCompare(b.name, "ko"));
-    if (!rows.length) return "";
-    const [bg, bd] = T_COLORS[teachers.indexOf(t) % T_COLORS.length];
-    const d1 = ms.filter((m) => m.c1).length;
-    const h = teacherHall(t);
-    const hallHead = ui.pTeacher === "all" && h !== lastHall && h < 2 ? `<div class="hall-h" style="margin-top:${lastHall < 0 ? 4 : 30}px"><img src="${HALLS[h].logo}" alt="">${HALLS[h].name} <span class="hint">${teachers.filter((x) => teacherHall(x) === h).length}명 선생님 · 학생 ${active.filter((m) => teacherHall(m.teacher || "미지정") === h).length}명</span></div>` : "";
-    lastHall = h;
-    return hallHead + `<div class="p-sec"><div class="p-sec-h" style="background:${bg};border-left:5px solid ${bd}">${esc(t)} ${t === "미지정" ? "" : "선생님"} <span class="hint">${ms.length}명${rows.length !== ms.length ? ` 중 ${rows.length}명 표시` : ""}</span>
-      <span class="prog">1차 입력 ${d1}/${ms.length} · 2차 ${ms.filter((m) => m.c2).length} · 수강확정 O ${ms.filter((m) => m.final === "O").length}</span></div>${table(rows)}</div>`;
-  }).join("");
-  const gone = all.filter((m) => m.active === false && (ui.pTeacher === "all" || (m.teacher || "미지정") === ui.pTeacher)).filter(peopleFilter);
-  if (gone.length) html += `<div class="p-sec"><div class="p-sec-h" style="background:#F4F4F7;border-left:5px solid #B8B8BE">최신 배치생 리스트에서 빠진 학생 <span class="hint">${gone.length}명 · 입력한 내용은 보관됩니다</span></div>${table(gone)}</div>`;
-  const um = ONLINE.unmatched;
-  const umHtml = um.length && ui.pTeacher === "all" ? `<div class="t-warn" style="margin-top:0"><b>⚠ 인원현황에서 찾지 못한 재원생 온라인 신청 ${um.length}건</b> <span class="hint">이름·학년이 배치생 리스트와 다르거나 리스트에 없는 학생입니다. 이름을 눌러 신청 정보를 고치거나 '외부생'으로 바꿔주세요.</span>
-    <ul>${um.map(({ a, label }) => `<li><a href="javascript:void 0" data-app="${a.id}"><b>${esc(a.studentName)}</b></a> ${esc(shortSchool(a.school))} ${esc(a.grade || "")} · ${esc(label)}</li>`).join("")}</ul></div>` : "";
-  root.innerHTML = umHtml + (html || `<div class="empty card">조건에 맞는 학생이 없습니다.</div>`);
-  $$("[data-app]", root).forEach((el) => el.onclick = () => editApp(el.dataset.app));
 }
 
 /* ----- 온라인 신청 ↔ 인원현황 연결 (1안: 온라인 신청 우선, 겹치면 ⚠ 후 담임이 정리) ----- */
