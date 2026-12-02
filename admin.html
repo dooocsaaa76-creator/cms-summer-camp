@@ -814,7 +814,7 @@ const metaId = (season) => `_meta_${season}`;
 const seasonMembers = (season) => MEMBERS.filter((m) => seasonOf(m) === season);
 // 특강 명단에 들어가는 재원생: 마지막 단계가 O/△ 이고 추천특강이 골라진 학생
 function placedMembers(season) {
-  return seasonMembers(season).map((m) => ({ m, st: memberStage(m) }))
+  return seasonMembers(season).filter((m) => m.active !== false).map((m) => ({ m, st: memberStage(m) })) // 리스트에서 빠진 학생은 특강 명단에 넣지 않음
     .filter(({ m, st }) => st && m.recommend && m.recommend !== "none");
 }
 // 웹 신청 → 인원현황 학생 찾기 (이름 + 학년)
@@ -1128,7 +1128,13 @@ $("#pFile").onchange = async (e) => {
   try { res = buildMembers(await readXlsx(file)); }
   catch (err) { console.error(err); return toast(err.message || "엑셀 파일을 읽지 못했습니다.", "err"); }
   const cur = new Map(seasonMembers(SEASON).map((m) => [m.id, m]));
-  const incoming = new Map(res.members.map((m) => [memId(m.sid), m]));
+  // 리스트에 담임이 비어 있으면, 같은 반에 있던 학생은 이전 담임을 그대로 유지
+  const kept = [];
+  const incoming = new Map(res.members.map((m) => {
+    const o = cur.get(memId(m.sid));
+    if (!m.teacher && o && o.teacher && o.mainClass === m.mainClass) { m = { ...m, teacher: o.teacher }; kept.push(m); }
+    return [memId(m.sid), m];
+  }));
   const added = [], moved = [], back = [];
   incoming.forEach((m, id) => {
     const o = cur.get(id);
@@ -1136,18 +1142,22 @@ $("#pFile").onchange = async (e) => {
     if (o.active === false) back.push(m);
     if ((o.teacher || "") !== m.teacher || o.mainClass !== m.mainClass) moved.push({ m, o });
   });
-  const gone = [...cur.values()].filter((o) => o.active !== false && !incoming.has(o.id));
+  const noTeacher = [...incoming.values()].filter((m) => !m.teacher);
+  const gone = [...cur.values()].filter((o) => !incoming.has(o.id)); // 예전에 '빠진 학생'으로 남겨둔 학생 포함
   const names = (arr, f = (x) => x.name) => arr.length ? `<div class="hint" style="margin-top:4px;line-height:1.6">${arr.slice(0, 60).map((x) => esc(f(x))).join(", ")}${arr.length > 60 ? ` 외 ${arr.length - 60}명` : ""}</div>` : "";
   openModal(`<h2 style="margin-bottom:6px">배치생 리스트 반영</h2>
     <p class="hint" style="margin:0 0 14px">📄 ${esc(file.name)} · ${res.lines}줄 · 학생 ${res.students}명</p>
-    <div class="impbox ok"><b>재원생 ${res.members.length}명</b>을 담임 선생님별로 정리합니다. <span class="hint">(클라이매쓰[HM] · 과학고 대비 · 면접대비 · 기출 모의고사 반만 듣는 ${res.hmOnly.length}명 제외)</span></div>
+    <div class="impbox ok"><b>재원생 ${res.members.length}명</b>을 담임 선생님별로 정리합니다. <span class="hint">(클라이매쓰[HM] · 시험 대비[RE] · 과학고 대비 · 면접 반만 듣는 ${res.hmOnly.length}명 제외)</span></div>
     <ul style="font-size:13.5px;line-height:1.7;padding-left:20px">
       <li><b>새로 추가</b> ${added.length}명${names(added)}</li>
-      <li><b>담임 · 반 변경</b> ${moved.length}명${names(moved, ({ m, o }) => `${m.name}: ${o.teacher || "미지정"} → ${m.teacher || "미지정"}${o.mainClass !== m.mainClass ? ` (${shortClass(m.mainClass)})` : ""}`)}</li>
+      <li><b>담임 · 반 변경</b> ${moved.length}명 <span class="hint">— 학생 ID가 같으면 이전에 입력한 내용을 그대로 가지고 새 담임 쪽으로 옮겨갑니다</span>${names(moved.filter(({ m, o }) => (o.teacher || "") !== m.teacher), ({ m, o }) => `${m.name}: ${o.teacher || "미지정"} → ${m.teacher || "미지정"}`)}${moved.some(({ m, o }) => (o.teacher || "") === m.teacher) ? `<div class="hint">반 이름만 바뀐 학생 ${moved.filter(({ m, o }) => (o.teacher || "") === m.teacher).length}명 (담임 그대로)</div>` : ""}</li>
       ${back.length ? `<li><b>다시 들어온 학생</b> ${back.length}명${names(back)}</li>` : ""}
-      <li><b>리스트에서 빠진 학생</b> ${gone.length}명 <span class="hint">— 선생님이 입력한 내용이 있으면 맨 아래 '빠진 학생'에 보관하고, 없으면 지웁니다</span>${names(gone)}</li>
+      ${kept.length ? `<li><b>리스트에 담임이 비어 있어 이전 담임 유지</b> ${kept.length}명${names(kept, (m) => `${m.name}(${m.teacher})`)}</li>` : ""}
+      ${noTeacher.length ? `<li style="color:#B42318"><b>담임 없음</b> ${noTeacher.length}명 <span class="hint">— 리스트에 교사가 비어 있어 「미지정」으로 들어갑니다</span>${names(noTeacher, (m) => `${m.name}(${shortClass(m.mainClass)})`)}</li>` : ""}
+      <li><b>리스트에서 빠진 학생 (퇴원생 등)</b> ${gone.length}명${names(gone)}
+        ${gone.length ? `<label class="check" style="display:flex;margin-top:4px"><input type="checkbox" id="pDelGone" checked> 빠진 학생 기록 지우기 <span class="hint">(체크 해제하면 입력한 내용이 있는 학생은 맨 아래 '빠진 학생'에 보관)</span></label>` : ""}</li>
     </ul>
-    <p class="hint">선생님들이 입력한 1월 반명 · 추천특강 · 1차/2차/수강확정 · 특이사항은 그대로 유지됩니다.</p>
+    <p class="hint">계속 다니는 학생은 선생님들이 입력한 1월 반명 · 추천특강 · 1차/2차/수강확정 · 특이사항이 그대로 유지됩니다.</p>
     <div class="acts"><button class="btn" data-close>취소</button><button class="btn btn-green" id="pGo">반영하기</button></div>`);
   $("#pGo").onclick = async () => {
     $("#pGo").disabled = true; $("#pGo").textContent = "반영 중…";
@@ -1157,7 +1167,8 @@ $("#pFile").onchange = async (e) => {
         const base = { ...m, season: SEASON, active: true, syncedAt: serverTimestamp() };
         ops.push(cur.has(id) ? [id, base, true] : [id, { ...base, janClass: "", recommend: "", c1: "", c2: "", final: "", memo: "" }, false]);
       });
-      gone.forEach((o) => ops.push(hasInput(o) ? [o.id, { active: false, syncedAt: serverTimestamp() }, true] : [o.id, null]));
+      const delGone = !!($("#pDelGone") && $("#pDelGone").checked);
+      gone.forEach((o) => ops.push(!delGone && hasInput(o) ? [o.id, { active: false, syncedAt: serverTimestamp() }, true] : [o.id, null]));
       for (let i = 0; i < ops.length; i += 400) {
         const batch = writeBatch(db);
         ops.slice(i, i + 400).forEach(([id, data, merge]) => data === null ? batch.delete(doc(db, "members", id)) : batch.set(doc(db, "members", id), data, merge ? { merge: true } : {}));

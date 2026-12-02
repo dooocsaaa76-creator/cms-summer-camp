@@ -4,8 +4,8 @@
    - 학생 1명당 여러 줄(반마다 1줄)인 배치생 리스트를 학생 단위로 묶습니다.
 
    배정 규칙
-   1. [HM##] 반(클라이매쓰 고등관) · 과학고 대비 · 면접대비 · 기출 예상 모의고사 반은 제외. 이 반만 듣는 학생은 명단에서 빠짐
-   2. 정규반([FIT] [GS] [GSTOP] [BL] 등) > [PL] 개별진도반 > 단과([SM] [SL] [G] [RE] 등) 순으로 담임 결정
+   1. [HM##] 반(클라이매쓰 고등관) · [RE##] 시험 대비반 · 과학고 대비 · 면접 반은 제외. 이 반만 듣는 학생은 명단에서 빠짐
+   2. 정규반([FIT] [GS] [GSTOP] [BL] [ML] 등) > [PL] 개별진도반 > 단과([SM] [SL] [G] [RE] 등) 순으로 담임 결정
       - 정규반 + PL  → 정규반 담임
       - PL + 단과    → PL반 담임
       - 같은 종류가 여러 개면 [IL] 표시 반 우선, 그다음 요일(월→일) · 시간 순
@@ -17,7 +17,7 @@ export const cleanClass = (s) => String(s || "").replace(/\[IL\]/gi, "").replace
 const tagsOf = (s) => (String(s || "").match(/\[[^\]]*\]/g) || []).map((t) => t.slice(1, -1).toUpperCase());
 export const isHM = (s) => tagsOf(s).some((t) => /^HM\d*$/.test(t));
 export const isPL = (s) => tagsOf(s).some((t) => /^PL\d*$/.test(t));
-const REGULAR_TAG = /^(FIT|GS|GSTOP|BL)\d*$/;
+const REGULAR_TAG = /^(FIT|GS|GSTOP|BL|ML)\d*$/; // ML: 12월부터 BL(BM반)이 ML(MM반)로 바뀜
 export const isRegular = (s) => !isPL(s) && tagsOf(s).some((t) => REGULAR_TAG.test(t));
 export const classKind = (s) => (isExcluded(s) ? "제외" : isRegular(s) ? "정규" : isPL(s) ? "PL" : "단과");
 const KIND_RANK = { 정규: 0, PL: 1, 단과: 2 };
@@ -51,9 +51,9 @@ export function applyTeacherFix(m) {
   return { ...m, teacher: t, classes: cls, mainClass: i >= 0 && cls[0] ? cls[0].name : m.mainClass, teacherFixed: true };
 }
 export const teacherHall = (t) => (!t || t === "미지정" ? 2 : PREMIUM_TEACHERS.includes(t) ? 1 : 0);
-// 인원현황에서 아예 빼는 반: [HM] 클라이매쓰 + 과학고 대비 · 면접대비 · 기출 예상 모의고사
-const EXCLUDE_NAME = /과학고\s*대비|면접\s*대비|기출\s*예상\s*모의고사/;
-export const isExcluded = (s) => isHM(s) || EXCLUDE_NAME.test(String(s || ""));
+// 인원현황에서 아예 빼는 반: [HM] 클라이매쓰, [RE] 시험 대비반(기출 예상 모의고사 · 2학기 기말 등), 과학고 대비, 면접(면접대비 · 파이널면접)
+const EXCLUDE_NAME = /과학고\s*대비|면접|기출\s*예상\s*모의고사/;
+export const isExcluded = (s) => isHM(s) || tagsOf(s).some((t) => /^RE\d*$/.test(t)) || EXCLUDE_NAME.test(String(s || ""));
 
 function classSort(a, b) {
   return (KIND_RANK[a.kind] - KIND_RANK[b.kind])
