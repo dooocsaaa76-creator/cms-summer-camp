@@ -41,8 +41,20 @@ export const dispTeacher = (t) => { const s = String(t || "").replace(/[,\s]/g, 
 export const teacherName = dispTeacher;
 // 학생별 담임 직접 지정 (배치생 리스트 ID → 선생님). 리스트를 다시 올려도 유지됨
 export const TEACHER_FIX = { "2544370": "이정석" }; // 노예린(원촌중1): 금 이진성 · 일 이정석 → 이정석 담당
+// 반별 담임 지정 (배치생 리스트의 교사 칸보다 우선). 반 이름 앞부분이 같으면 적용 (시간 · [IL] 무시)
+export const CLASS_TEACHER = {
+  "[SM11]초중단과C_토": "오선영",
+  "[MT][GS12]중1-2_화목": "오선영",
+  "[MT][FIT12]중3-1_월수": "오선영",
+  "[MT][FIT12]중1-1_월수": "오선영",
+};
+const CT_KEYS = Object.keys(CLASS_TEACHER).map((k) => [cleanClass(k).replace(/\s+/g, ""), CLASS_TEACHER[k]]);
+export const classTeacherOf = (name) => { const n = cleanClass(name).replace(/\s+/g, ""); const hit = CT_KEYS.find(([k]) => n.startsWith(k)); return hit ? hit[1] : ""; };
 // 담임 고정 학생은 그 선생님 반을 담임반으로
 export function applyTeacherFix(m) {
+  // 반별 담임 지정 먼저 (예전에 올린 데이터에도 적용)
+  const ct = (m.classes || []).map((c) => { const t = classTeacherOf(c.name); return t ? { ...c, teacher: t } : c; });
+  m = { ...m, classes: ct, teacher: classTeacherOf(m.mainClass) || m.teacher };
   const t = TEACHER_FIX[m.sid];
   if (!t) return m;
   const cls = (m.classes || []).slice();
@@ -176,7 +188,7 @@ export function buildMembers(rows) {
     if (!s) byStudent.set(id, s = { sid: id.replace(/[\/.#$\[\]]/g, "_"), name, grade: shortGrade(get(r, "grade")), gender: get(r, "gender"), school: get(r, "school"), all: [] });
     const kind = classKind(raw);
     if (kind === "제외") hmLines++;
-    s.all.push({ raw, kind, name: cleanClass(raw), teacher: teacherName(get(r, "teacher")), hold: /hold/i.test(get(r, "clsState")) });
+    s.all.push({ raw, kind, name: cleanClass(raw), teacher: classTeacherOf(raw) || teacherName(get(r, "teacher")), hold: /hold/i.test(get(r, "clsState")) });
   });
 
   const members = [], hmOnly = [];
