@@ -146,6 +146,22 @@ export function renderNotice(n, opts = {}) {
   if (w) planRows.push(`<tr><th>${esc(w.title || "윈터스쿨")}</th><td><b>자기주도학습</b></td><td>월~금<br><small>(요일선택가능)</small><br><small>(${esc(w.time || "")})</small></td>
     <td>${esc(fmtRange(w.start, w.end)).replace(" ~ ", "<br>~ ")}</td><td><b>${nl2br(w.goal || "")}</b>${w.goalDetail ? `<div class="sub">${nl2br(w.goalDetail)}</div>` : ""}</td></tr>`);
 
+  // 휴대폰용 학습 계획: 표 대신 수업마다 카드 한 장 (표는 칸이 좁아 글자가 세로로 쌓이기 때문)
+  const pmItem = (name, sub, when, period, goal, detail, hl) => `<div class="pm-item${hl ? " hl" : ""}">
+      <div class="pm-name">${name}${sub ? ` <small>${sub}</small>` : ""}</div>
+      <dl class="pm-meta"><div><dt>요일 / 시간</dt><dd>${when || "-"}</dd></div><div><dt>개강 ~ 종강</dt><dd>${period || "-"}</dd></div></dl>
+      ${goal || detail ? `<div class="pm-goal"><span>목표</span>${goal}${detail ? `<div class="sub">${detail}</div>` : ""}</div>` : ""}
+    </div>`;
+  const pmWhen = (days, time) => `${esc((days || []).join("·"))}${time ? ` ${esc(time)}` : ""}`;
+  const pmGroups = [];
+  if (regular.length) pmGroups.push(`<div class="pm-group"><div class="pm-gh">정규수업</div>${regular.map((r) =>
+    pmItem(`<b>${esc(r.name)}</b>`, "", pmWhen(r.days, r.time), esc(fmtRange(r.start, r.end)), nl2br(r.goal || ""), "", false)).join("")}</div>`);
+  if (specials.length) pmGroups.push(`<div class="pm-group"><div class="pm-gh ac">특강</div>${specials.map((s) =>
+    pmItem(`<b>${esc(s.title)}</b>`, esc(s.label || ""), pmWhen(s.days, s.time), esc(s.period || fmtRange(s.start, s.end)), `<b>${nl2br(s.goal || "")}</b>`, s.goalDetail ? nl2br(s.goalDetail) : "", true)).join("")}</div>`);
+  if (w) pmGroups.push(`<div class="pm-group"><div class="pm-gh">${esc(w.title || "윈터스쿨")}</div>${
+    pmItem("<b>자기주도학습</b>", "", `월~금 (요일 선택 가능)${w.time ? ` ${esc(w.time)}` : ""}`, esc(fmtRange(w.start, w.end)), `<b>${nl2br(w.goal || "")}</b>`, w.goalDetail ? nl2br(w.goalDetail) : "", false)}</div>`);
+  const planMobile = pmGroups.length ? `<div class="nt-plan-m">${pmGroups.join("")}</div>` : "";
+
   const tt = timetable(n);
   const cal = calendar(n);
   const sessionsHtml = specials.filter((s) => (s.sessions || []).length).map((s) => {
@@ -172,7 +188,7 @@ export function renderNotice(n, opts = {}) {
     ${(specials.length || n.pickTitle) ? `<div class="nt-pick"><small>${esc(n.pickLead || "그래서 우리 반 학생들을 위해 준비된 필수 수업!")}</small><div>${esc(n.pickTitle || specials.map((s) => s.title).join(" · "))}</div></div>` : ""}
 
     ${planRows.length ? `${H("학습 계획", ` <small>(${esc(n.planRange || "1월 ~ 2월")})</small>`)}
-      <table class="nt-tbl nt-plan"><thead><tr><th style="width:84px">수업</th><th>과정</th><th style="width:110px">요일 / 시간</th><th style="width:104px">개강 및 종강</th><th>목표</th></tr></thead><tbody>${planRows.join("")}</tbody></table>` : ""}
+      <table class="nt-tbl nt-plan"><thead><tr><th style="width:84px">수업</th><th>과정</th><th style="width:110px">요일 / 시간</th><th style="width:104px">개강 및 종강</th><th>목표</th></tr></thead><tbody>${planRows.join("")}</tbody></table>${planMobile}` : ""}
 
     ${(tt || sessionsHtml || cal) ? `<section class="nt-p2">
     ${tt ? `${H("방학 기간 학습 시간표")}${tt}` : ""}
@@ -228,6 +244,21 @@ export const NOTICE_CSS = `
 .nt-plan td:last-child{text-align:left;}
 .nt-plan tr.hl td{background:var(--ac-p);}
 .nt-plan .sub{font-size:12.5px;color:#55555A;margin-top:4px;}
+.nt-plan-m{display:none;}
+.pm-group{margin-bottom:14px;}
+.pm-gh{display:inline-block;font-size:12.5px;font-weight:800;color:#fff;background:#414143;border-radius:6px;padding:3px 10px;margin-bottom:6px;}
+.pm-gh.ac{background:var(--ac);}
+.pm-item{border:1px solid #DADAE0;border-radius:12px;padding:12px 14px;margin-bottom:8px;background:#fff;}
+.pm-item.hl{background:var(--ac-p);border-color:transparent;}
+.pm-name{font-size:15px;line-height:1.4;}
+.pm-name small{color:#55555A;font-weight:600;}
+.pm-meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin:8px 0 0;}
+.pm-meta div{min-width:0;}
+.pm-meta dt{font-size:11.5px;color:#8A8A90;font-weight:700;}
+.pm-meta dd{margin:0;font-size:13.5px;font-weight:600;}
+.pm-goal{margin-top:8px;padding-top:8px;border-top:1px dashed #CFCFD6;font-size:13.5px;}
+.pm-goal > span{display:block;font-size:11.5px;color:#8A8A90;font-weight:700;}
+.pm-goal .sub{font-size:12.5px;color:#55555A;margin-top:4px;}
 .nt-tt{width:100%;border-collapse:collapse;font-size:13px;text-align:center;table-layout:fixed;}
 .nt-tt thead th:first-child{width:104px;}
 .nt-tt th,.nt-tt td{border:1px solid #DADAE0;padding:10px 6px;}
@@ -272,7 +303,15 @@ export const NOTICE_CSS = `
   .nt-tbl th,.nt-tbl td{padding:6px;}
   .nt-cal td{height:64px;padding:2px;}
   .ev{font-size:9.5px;padding:1px 2px;}
+  /* 시간표: 첫 칸을 줄이고 단어 단위로 줄바꿈 (예: '방학 특 강' → '방학 / 특강') */
+  .nt-tt thead th:first-child{width:84px;}
+  .nt-tt th,.nt-tt td{padding:8px 3px;word-break:keep-all;overflow-wrap:anywhere;line-height:1.35;}
+  .nt-tt tbody th{white-space:nowrap;overflow-wrap:normal;font-size:11px;padding:8px 2px;letter-spacing:-0.02em;}
+  /* 학습 계획: 휴대폰에서는 표 대신 카드 */
+  .nt-plan{display:none;}
+  .nt-plan-m{display:block;}
 }
+@media print{ .nt-plan{display:table !important;} .nt-plan-m{display:none !important;} }
 @media print{
   @page{size:A4;margin:10mm 12mm;}
   .nt,.nt *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}

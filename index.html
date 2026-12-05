@@ -70,7 +70,7 @@
   .hz-band{background:var(--hz-band);color:#fff;padding:24px 30px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;}
   .hz-logo{display:inline-flex;background:#fff;border-radius:14px;padding:10px 16px;flex:none;}
   .hz-logo img{height:30px;width:auto;}
-  .hz-title{margin:0;font-size:28px;font-weight:900;letter-spacing:-0.03em;flex:1;min-width:200px;}
+  .hz-title{margin:0;font-size:28px;font-weight:900;letter-spacing:-0.03em;flex:1;min-width:200px;word-break:keep-all;}
   .hz-meta{display:flex;flex-direction:column;align-items:flex-end;gap:6px;font-size:15px;}
   .hz-addr{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.18);font-size:14px;font-weight:700;}
   .hz-body{padding:22px 30px 32px;}
@@ -88,8 +88,8 @@
 
   .cat-title{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:800;margin:28px 0 12px;}
   .cat-title .n{font-size:13px;color:var(--muted);font-weight:600;}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;}
-  .ccard{display:flex;flex-direction:column;padding:22px;transition:transform .15s, box-shadow .15s, border-color .15s;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:14px;}
+  .ccard{display:flex;flex-direction:column;min-width:0;padding:22px;transition:transform .15s, box-shadow .15s, border-color .15s;}
   .ccard:hover{transform:translateY(-2px);box-shadow:0 12px 32px rgba(20,20,30,.09);}
   .ccard.picked{border-color:var(--green);box-shadow:0 0 0 3px rgba(0,165,126,.12);}
   .ccard .top{display:flex;align-items:center;gap:6px;margin-bottom:10px;}
@@ -229,7 +229,26 @@
     .hz-meta{align-items:flex-start;width:100%;font-size:13.5px;}
     .hz-addr{font-size:12.5px;padding:5px 10px;}
     .hz-body{padding:14px 12px 18px;}
-    .grid{grid-template-columns:1fr;}
+    .grid{grid-template-columns:minmax(0,1fr);}
+    .ccard{padding:16px;}
+    /* 반 줄: 기간이 길면 다음 줄로 내려서 카드가 화면 밖으로 밀리지 않게 */
+    .vrow{flex-wrap:wrap;row-gap:2px;}
+    .vrow .vp{white-space:normal;margin-left:0;flex-basis:100%;}
+    /* 한눈에 보기: 표 대신 줄마다 정리된 목록 */
+    .table-wrap{overflow:visible;}
+    .ttable thead{display:none;}
+    .ttable,.ttable tbody{display:block;}
+    .ttable tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:8px;row-gap:3px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line-2);}
+    .ttable tr:last-child{border-bottom:0;}
+    .ttable td{display:block;padding:0;border:0;font-size:13.5px;min-width:0;}
+    .ttable td.c-cat{grid-column:1;grid-row:1;}
+    .ttable td.t{grid-column:2 / 4;grid-row:1;font-size:15px;line-height:1.35;}
+    .ttable td.c-v{grid-column:1;grid-row:2;}
+    .ttable td.c-time{grid-column:2;grid-row:2;color:var(--ink-2);}
+    .ttable td.c-cnt{grid-column:1;grid-row:3;color:var(--muted);font-size:12.5px;}
+    .ttable td.c-per{grid-column:2;grid-row:3;color:var(--muted);font-size:12.5px;}
+    .ttable td.c-act{grid-column:3;grid-row:2 / 4;align-self:center;}
+    .ttable td.empty{grid-column:1 / 4;}
     .fgrid{grid-template-columns:1fr;}
     .form-card{padding:22px 18px;}
     .winter .w-l,.winter .w-r{padding:24px;}
@@ -537,13 +556,13 @@ function hallBody(h) {
     cats.forEach((cat) => COURSES.filter((c) => c.category === cat).forEach((c) => (c.variants || []).forEach((v, vi) => {
       const key = `${c.id}#${vi}`;
       rows.push(`<tr>
-        <td>${catBadge(c)}</td>
+        <td class="c-cat">${catBadge(c)}</td>
         <td class="t"><a data-detail="${c.id}">${esc(c.title)}</a>${c.subtitle ? `<div class="hint">${esc(c.subtitle)}</div>` : ""}</td>
-        <td><b>${esc(v.label || "")}</b></td>
-        <td>${esc(v.days ? `${v.days.join("·")} ${v.time || ""}` : v.time || "")}</td>
-        <td>${v.count ? `${v.count}회` : "-"}</td>
-        <td>${esc(variantPeriod(v))}</td>
-        <td style="text-align:right">${v.closed ? `<span class="badge red">마감</span>` :
+        <td class="c-v"><b>${esc(v.label || "")}</b></td>
+        <td class="c-time">${esc(v.days ? `${v.days.join("·")} ${v.time || ""}` : v.time || "")}</td>
+        <td class="c-cnt">${v.count ? `${v.count}회` : "-"}</td>
+        <td class="c-per">${esc(variantPeriod(v))}</td>
+        <td class="c-act" style="text-align:right">${v.closed ? `<span class="badge red">마감</span>` :
           `<button class="btn btn-xs ${picked.has(key) ? "btn-green" : ""}" data-toggle="${key}">${picked.has(key) ? "담김 ✓" : "담기"}</button>`}</td>
       </tr>`);
     })));
