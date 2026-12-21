@@ -110,6 +110,41 @@
   .wt td.en{width:44px;text-align:right;}
   .wt tr.x td{text-decoration:line-through;color:#B8B8BE;}
   .wt tr.hit td{background:#FFF7D6;}
+  /* 윈터스쿨 전체 신청자 표 */
+  .wtbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;}
+  .wtbl th{position:sticky;top:0;background:#FAFAFB;text-align:left;padding:11px 12px;font-size:11.5px;font-weight:700;color:var(--muted);border-bottom:1px solid var(--line);white-space:nowrap;}
+  .wtbl td{padding:11px 12px;border-bottom:1px solid var(--line-2);vertical-align:middle;white-space:nowrap;}
+  .wtbl tbody tr:last-child td{border-bottom:0;}
+  .wtbl tbody tr:hover td{background:#F6FBF9;}
+  .wtbl tr.hit td{background:#FFF7D6;}
+  .wtbl .c-n{width:36px;color:var(--muted);font-size:12px;text-align:center;}
+  .wtbl .who{display:flex;align-items:center;gap:10px;cursor:pointer;}
+  .wtbl .av{flex:none;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;background:var(--green-p,#E6F4EE);color:var(--green-d,#14714E);}
+  .wtbl .av.out{background:var(--blue-p,#E8F0FE);color:var(--blue,#2F6FE4);}
+  .wtbl .who b{display:block;font-size:14px;line-height:1.25;}
+  .wtbl .who small{display:block;font-size:12px;color:var(--muted);font-weight:500;}
+  .wtbl .who:hover b{color:var(--green-d,#14714E);text-decoration:underline;}
+  .wtbl .tel{font-variant-numeric:tabular-nums;color:var(--ink-2);}
+  .wtbl .tel a{color:inherit;text-decoration:none;}
+  .wtbl .pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;line-height:1.4;}
+  .wtbl .pill.in{background:var(--green-p,#E6F4EE);color:var(--green-d,#14714E);}
+  .wtbl .pill.out{background:var(--blue-p,#E8F0FE);color:var(--blue,#2F6FE4);}
+  .wtbl .pill.ok{background:#EEF7F2;color:#1E7A50;}
+  .wtbl .pill.cx{background:#F1F1F3;color:#8A8A92;}
+  .wtbl .pill.all{background:#F1F1F3;color:var(--ink-2);}
+  .wtbl .pill.part{background:var(--amber-p,#FFF4DB);color:#9A5B00;white-space:normal;}
+  .wtbl .days{display:inline-flex;gap:3px;}
+  .wtbl .days i{font-style:normal;width:24px;height:24px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:800;background:#F3F3F5;color:#C4C4CA;}
+  .wtbl .days i.on{background:var(--charcoal);color:#fff;}
+  .wtbl .c-memo{white-space:normal;min-width:180px;max-width:360px;font-size:12.5px;color:var(--ink-2);line-height:1.45;}
+  .wtbl .c-memo .sm{display:inline-block;background:var(--red-p);color:var(--red);font-weight:700;font-size:11.5px;border-radius:6px;padding:1px 7px;margin:0 4px 2px 0;}
+  .wtbl .c-memo .none{color:#C4C4CA;}
+  .wtbl .c-ts{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;}
+  .wtbl tr.x td{color:#B8B8BE;}
+  .wtbl tr.x .who b{text-decoration:line-through;color:#A8A8AE;}
+  .wtbl tr.x .av{background:#F1F1F3;color:#B8B8BE;}
+  .wtbl tr.x .days i.on{background:#C9C9CE;}
+  @media print{ .wtbl th{position:static;} .wtbl td,.wtbl th{padding:6px 8px;} .wtbl .av{display:none;} }
 
   /* tables generic */
   .dt{width:100%;border-collapse:collapse;background:#fff;font-size:13px;}
@@ -1563,11 +1598,25 @@ function renderWinter() {
         <td class="en"><span class="badge ${x.enrolled === "재원생" ? "green" : "blue"}">${x.enrolled === "재원생" ? "재원" : "외부"}</span></td>
       </tr>`).join("") || `<tr><td class="hint" style="text-align:center;padding:14px">신청자 없음</td></tr>`}</tbody></table></div>`;
   }).join("");
-  $("#wTable").innerHTML = `<thead><tr><th>#</th><th>학생</th><th>학교/학년</th><th>연락처</th><th>재원</th><th>요일</th><th>기간</th><th>메모</th><th>상태</th><th>신청일시</th></tr></thead><tbody>
-    ${list.map((x, i) => `<tr style="${isCancel(x) ? "color:#B8B8BE;text-decoration:line-through" : ""}">
-      <td>${i + 1}</td><td><a href="javascript:void 0" data-w="${x.id}"><b>${esc(x.studentName)}</b></a>${isWDup(x) ? `<span class="dup">중복</span>` : ""}</td><td>${esc(x.school || "")} ${esc(x.grade || "")}</td><td>${esc(x.phone || "")}</td><td>${esc(x.enrolled || "")}</td>
-      <td><b>${esc((x.days || []).join(""))}</b></td><td>${esc(x.period === "일부 기간" ? x.periodMemo || "일부" : "전체")}</td><td>${esc([x.staffMemo, x.memo].filter(Boolean).join(" / "))}</td>
-      <td>${isCancel(x) ? "취소" : "신청"}</td><td>${esc(fmtTs(x))}</td></tr>`).join("") || `<tr><td colspan="10" class="empty">윈터스쿨 신청자가 없습니다.</td></tr>`}</tbody>`;
+  const wIn = (x) => x.enrolled !== "외부생";
+  $("#wTable").className = "wtbl";
+  $("#wTable").innerHTML = `<thead><tr><th class="c-n">#</th><th>학생</th><th>연락처</th><th>구분</th><th>참여 요일</th><th>기간</th><th>메모</th><th>상태</th><th>신청일시</th></tr></thead><tbody>
+    ${list.map((x, i) => {
+      const days = x.days || [];
+      const partial = x.period === "일부 기간";
+      const memo = (x.staffMemo ? `<span class="sm">${esc(x.staffMemo)}</span>` : "") + esc(x.memo || "");
+      return `<tr class="${isCancel(x) ? "x" : ""} ${term && (x.studentName || "").includes(term) ? "hit" : ""}">
+      <td class="c-n">${i + 1}</td>
+      <td><div class="who" data-w="${x.id}"><span class="av ${wIn(x) ? "" : "out"}">${esc((x.studentName || "?").trim().slice(0, 1))}</span>
+        <div><b>${esc(x.studentName)}${isWDup(x) ? `<span class="dup">중복</span>` : ""}</b><small>${esc(x.school || "")}${esc(x.grade ? " " + x.grade : "")}</small></div></div></td>
+      <td class="tel">${x.phone ? `<a href="tel:${esc(x.phone.replace(/\D/g, ""))}">${esc(x.phone)}</a>` : ""}</td>
+      <td><span class="pill ${wIn(x) ? "in" : "out"}">${wIn(x) ? "재원생" : "외부생"}</span></td>
+      <td><span class="days">${WD.map((d) => `<i class="${days.includes(d) ? "on" : ""}">${d}</i>`).join("")}</span></td>
+      <td><span class="pill ${partial ? "part" : "all"}">${esc(partial ? x.periodMemo || "일부 기간" : "전체 기간")}</span></td>
+      <td class="c-memo">${memo || `<span class="none">—</span>`}</td>
+      <td><span class="pill ${isCancel(x) ? "cx" : "ok"}">${isCancel(x) ? "취소" : "신청"}</span></td>
+      <td class="c-ts">${esc(fmtTs(x))}</td></tr>`;
+    }).join("") || `<tr><td colspan="9" class="empty">윈터스쿨 신청자가 없습니다.</td></tr>`}</tbody>`;
   $$("[data-w]").forEach((el) => el.onclick = () => editWinter(el.dataset.w));
 }
 function editWinter(id) {
