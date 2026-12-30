@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>윈터스쿨 플래너 발송</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#12191b);--ink:light-dark(#20292b,#e9efee);--mute:light-dark(#5b686b,#a3b1b3);--line:light-dark(#cfd7d8,#36454a);--soft:light-dark(#eef7f3,#1a2a27);--key:light-dark(#007a5a,#3ccf9f);--onkey:light-dark(#fff,#06241b);--warn:light-dark(#b34700,#ffb072);--warnbg:light-dark(#fff1e6,#33231a);--head:light-dark(#2a3335,#0b1011)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+body::before{content:"";display:block;height:10px;background:linear-gradient(90deg,#7ccb92 25%,#ffb072 25% 50%,#4ba3bc 50% 75%,#4a86d8 75%)}
+main,header{max-width:1160px;margin:auto;padding:0 max(16px,3vw)}
+header{padding-top:28px}
+h1{font-size:clamp(32px,5vw,44px);line-height:1.1;margin:0 0 8px}
+h2{font-size:24px;line-height:1.25;margin:0 0 6px}
+h3{font-size:17px;margin:0 0 4px}
+p{margin:0 0 12px;max-width:68ch}
+.mute{color:var(--mute);font-size:15px}
+section{padding:36px 0 0}
+section:last-child{padding-bottom:64px}
+button,.btn{font:inherit;font-weight:500;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+button:hover,.btn:hover{border-color:var(--key)}
+.main{background:var(--key);color:var(--onkey);border-color:var(--key)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid #4a86d8;outline-offset:2px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:8px 10px;width:100%}
+textarea{min-height:150px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#drop{margin-top:18px;border:2px dashed var(--key);border-radius:10px;background:var(--soft);padding:clamp(24px,5vw,48px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center}
+#drop.over{border-style:solid}
+#drop b{font-size:22px;display:block}
+label.date{display:grid;gap:4px;font-size:15px}
+#file,.pick{position:absolute;opacity:0;width:1px;height:1px;padding:0;min-height:0}
+#file:focus-visible+label,.pick:focus-visible+label{outline:3px solid #4a86d8;outline-offset:2px}
+#msg{margin-top:12px;min-height:26px;font-weight:500}
+#bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--key)}
+.note{background:var(--warnbg);color:var(--ink);padding:12px 16px;border-radius:8px;margin:12px 0}
+#sum{font-size:18px;font-weight:700;margin:14px 0}
+.page{display:grid;grid-template-columns:92px minmax(0,1.5fr) minmax(0,1fr);gap:16px;padding:16px 0;border-top:1px solid var(--line);align-items:start}
+.thumb{padding:0;border-radius:3px;overflow:hidden;width:92px}
+.thumb img{width:100%;display:block}
+.strip{width:100%;display:block;border:1px solid var(--line);border-radius:3px;background:#fff}
+.page .row{margin-top:10px}
+.state{font-weight:700;margin-bottom:6px;color:var(--key)}
+.page.chk .state{color:var(--warn)}
+.page.done{background:var(--soft)}
+.off{opacity:.45;pointer-events:none}
+.sm{padding:6px 12px;font-size:15px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{background:var(--head);color:#fff;text-align:left;padding:10px;font-weight:500}
+td{border-bottom:1px solid var(--line);padding:8px 10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+dl{margin:12px 0 0}
+dl>div{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:4px 20px;padding:14px 0;border-top:1px solid var(--line)}
+dt{font-weight:700}dd{margin:0}
+dialog{border:0;padding:16px;border-radius:8px;background:var(--bg);color:var(--ink);max-width:min(900px,94vw);max-height:94vh;overflow:auto}
+dialog img{width:100%;display:block;margin-top:10px}
+dialog::backdrop{background:#000a}
+[hidden]{display:none!important}
+@media(max-width:760px){#drop,.two,dl>div{grid-template-columns:minmax(0,1fr)}.page{grid-template-columns:64px minmax(0,1fr)}.thumb{width:64px}.page>:last-child{grid-column:1/-1}th,td{padding:8px 6px;font-size:14px}}
+#login{max-width:400px;margin:8vh auto;padding:0 16px}#login form{display:grid;gap:14px;margin-top:20px}#login label{display:grid;gap:4px}
+#err{color:var(--warn);font-weight:500;min-height:24px}
+.top{display:flex;flex-wrap:wrap;gap:10px 20px;justify-content:space-between;align-items:start}
+td input{min-width:220px}
+</style>
+</head>
+<body>
+<div id="login" hidden>
+<h1>플래너 발송</h1>
+<p class="mute">특강 관리자 계정으로 로그인하세요.</p>
+<form id="loginForm">
+<label for="email">이메일<input id="email" type="email" autocomplete="username" required></label>
+<label for="pw">비밀번호<input id="pw" type="password" autocomplete="current-password" required></label>
+<button class="main">로그인</button><div id="err" role="alert"></div>
+</form>
+</div>
+<div id="app" hidden>
+<header><div class="top"><h1>윈터스쿨 플래너 발송</h1><div class="row"><span id="who" class="mute"></span><a class="btn sm" href="admin.html#winter">윈터스쿨 명단 관리</a><button id="logout" class="sm">로그아웃</button></div></div>
+<p class="mute">스캔 PDF를 올리면 이름을 읽어 학생별 이미지로 나눕니다. 카카오톡 전송은 확인 후 채팅방에서 직접 합니다.</p>
+<div id="dbErr" class="note" role="alert" hidden></div>
+</header>
+<main>
+<section style="padding-top:4px">
+<div id="drop">
+<div><b>스캔 PDF를 여기에 놓으세요</b><span class="mute">한 쪽에 학생 한 명. PDF 여러 개나 JPG, PNG도 됩니다.</span>
+<div class="row" style="margin-top:14px"><input type="file" id="file" multiple accept=".pdf,image/jpeg,image/png"><label for="file" class="btn main">파일 선택</label><button id="demo">예시로 해보기</button></div></div>
+<label class="date" for="day">플래너 날짜<input type="date" id="day"></label>
+</div>
+<div id="msg" role="status"></div>
+<div id="bar" hidden><i></i></div>
+</section>
+
+<section id="review" hidden>
+<h2>이름 확인과 발송</h2>
+<p class="mute">다른 학부모에게 잘못 보내지 않도록 이름 칸과 선택된 학생이 같은지 확인하고 ‘확인’을 눌러 주세요. 확인한 쪽만 저장하고 보낼 수 있습니다.</p>
+<div id="demoNote" class="note" hidden>예시 화면입니다. 이름과 필기는 모두 지어낸 것이며 저장되지 않습니다.</div>
+<div id="sum"></div>
+<div class="row"><button id="okAll">이름이 일치한 쪽 모두 확인</button><button id="zip" class="main">학생별 이미지 저장 (ZIP)</button><button id="retry" hidden>이름 다시 읽기</button></div>
+<p id="absent" class="mute" style="margin-top:12px"></p>
+<div id="pages"></div>
+</section>
+
+<section>
+<h2>학생 명단과 채팅방</h2>
+<p class="mute"><span id="count">명단을 불러오는 중입니다.</span> 학생을 추가하거나 요일을 바꾸려면 관리자 페이지의 ‘윈터스쿨 명단’에서 고치세요. 여기에 바로 반영됩니다.</p>
+<div class="two">
+<div>
+<label for="paste">채팅방 주소 한꺼번에 등록: 엑셀에서 이름과 주소를 복사해 붙여넣기</label>
+<textarea id="paste" placeholder="홍길동	https://business.kakao.com/space/…/channel/…/chats/…"></textarea>
+<div class="row" style="margin-top:8px"><button id="add" class="main">주소 등록</button><span id="addMsg" role="status"></span></div>
+</div>
+<div>
+<h3>채팅방 주소 찾는 법</h3>
+<p>카카오 비즈니스의 채널 채팅 목록에서 학생(학부모) 대화를 열고 주소창의 주소를 복사합니다. 맨 끝 숫자가 대화방마다 다릅니다.</p>
+<p>같은 이름이 여러 명이면 아래 표에서 학생별로 직접 넣어 주세요.</p>
+</div>
+</div>
+<div class="scroll" style="margin-top:16px"><table><thead><tr><th>이름</th><th>학교·학년</th><th>요일</th><th>채팅방 주소</th></tr></thead><tbody id="list"></tbody></table></div>
+</section>
+</main>
+</div>
+<dialog id="big"><div class="row"><button id="close">닫기</button><span class="mute">이미지를 마우스 오른쪽 버튼으로 눌러 복사할 수도 있습니다.</span></div><img alt="플래너 크게 보기"></dialog>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script type="module">
+import {collection,doc,setDoc,deleteDoc,onSnapshot,query,where,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
+import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
+import {getFunctions,httpsCallable} from "https://www.gstatic.com/firebasejs/10.13.0/firebase-functions.js";
+import {fbApp,db,SEASON} from "./js/common.js";
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const auth=getAuth(fbApp),readPlannerNames=httpsCallable(getFunctions(fbApp,'asia-northeast3'),'readPlannerNames',{timeout:120000});
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const CHAT=/^https:\/\/business\.kakao\.com\/\S*\/chats\/\d+\/?$/;
+const W=1400;
+let roster=[],sent={},pages=[],demo=false,busy=false,seq=0;
+const DEMO=[{id:'d1',name:'김하늘',memo:'예시초5',chat:''},{id:'d2',name:'이도윤',memo:'예시초6',chat:''},{id:'d3',name:'박서아',memo:'예시중1',chat:''},{id:'d4',name:'최지후',memo:'예시초5',chat:''}];
+const people=()=>demo?DEMO:roster;
+const who=id=>people().find(s=>s.id===id);
+const label=s=>s.name+(s.memo?' · '+s.memo:'');
+const say=t=>$('msg').textContent=t;
+const prog=v=>{$('bar').hidden=v==null;$('bar').firstElementChild.style.width=(v||0)*100+'%'};
+const now=new Date();
+$('day').value=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const blob=(c,type='image/jpeg')=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('이미지 변환 실패')),type,.9));
+const key=p=>{const n=pages.filter(q=>q.sid===p.sid).indexOf(p);return $('day').value+'_'+p.sid+(n>0?'_'+(n+1):'')};
+
+/* 쪽을 이미지로 */
+function rotated(src,deg){
+  const flip=deg%180!==0,c=canvas(flip?src.height:src.width,flip?src.width:src.height),x=c.getContext('2d');
+  x.translate(c.width/2,c.height/2);x.rotate(deg*Math.PI/180);x.drawImage(src,-src.width/2,-src.height/2);return c;
+}
+async function setImage(p,c){
+  if(p.url){URL.revokeObjectURL(p.url);URL.revokeObjectURL(p.surl)}
+  p.blob=await blob(c);p.url=URL.createObjectURL(p.blob);
+  /* 이름과 날짜 칸이 있는 위쪽만 잘라낸다 */
+  const s=canvas(c.width,Math.round(c.height*.13));
+  s.getContext('2d').drawImage(c,0,-Math.round(c.height*.085));
+  p.strip=s;p.surl=URL.createObjectURL(await blob(s));
+}
+async function addPage(c,src){
+  if(c.width>c.height)c=rotated(c,90);
+  const p={id:'p'+(++seq),src,sid:'',ok:false,read:'',state:'wait'};
+  await setImage(p,c);pages.push(p);
+}
+async function turn(p,deg=180){
+  const b=await createImageBitmap(p.blob),c=canvas(b.width,b.height);c.getContext('2d').drawImage(b,0,0);
+  await setImage(p,rotated(c,deg));
+}
+async function load(files){
+  if(busy)return;busy=true;
+  if(demo){pages=[];demo=false}
+  const from=pages.length;let failed=[];
+  for(const f of files){
+    try{
+      if(/\.pdf$/i.test(f.name)){
+        const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false,cMapUrl:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',cMapPacked:true}).promise;
+        for(let i=1;i<=pdf.numPages;i++){
+          say(`${f.name} ${i}/${pdf.numPages}쪽을 이미지로 바꾸는 중`);prog(i/pdf.numPages);
+          const g=await pdf.getPage(i),v1=g.getViewport({scale:1}),v=g.getViewport({scale:W/Math.min(v1.width,v1.height)}),c=canvas(Math.round(v.width),Math.round(v.height));
+          await g.render({canvasContext:c.getContext('2d'),viewport:v,intent:'print'}).promise;
+          await addPage(c,`${f.name} ${i}쪽`);g.cleanup();
+        }
+        pdf.destroy();
+      }else{
+        const b=await createImageBitmap(f),k=W/Math.min(b.width,b.height),c=canvas(Math.round(b.width*k),Math.round(b.height*k));
+        c.getContext('2d').drawImage(b,0,0,c.width,c.height);await addPage(c,f.name);
+      }
+    }catch(e){console.error(e);failed.push(f.name)}
+  }
+  prog(null);draw();busy=false;
+  if(failed.length&&pages.length===from){say('열지 못한 파일: '+failed.join(', ')+'. 암호가 걸렸거나 손상되지 않았는지 확인해 주세요.');return}
+  await readNames(pages.slice(from));
+  if(failed.length)$('msg').append(' 열지 못한 파일: '+failed.join(', '));
+}
+
+/* 이름 읽기 */
+const norm=s=>String(s||'').replace(/\s/g,'').replace(/[A-Za-z]$/,'');
+function assign(p,r){
+  p.read=norm(r?.name);
+  const same=people().filter(s=>norm(s.name)===p.read),near=people().filter(s=>norm(s.name)===norm(r?.closest));
+  p.sid='';p.ok=false;
+  if(!p.read)p.state='none';
+  else if(same.length>1)p.state='twins';
+  else if(same.length===1){p.sid=same[0].id;p.state=r.clear===true?'match':'unsure'}
+  else if(near.length===1){p.sid=near[0].id;p.state='near'}
+  else p.state='unknown';
+}
+async function ask(group){
+  const h=group.reduce((a,p)=>a+p.strip.height+50,0),c=canvas(W,h),x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,W,h);let y=0;
+  group.forEach((p,i)=>{x.fillStyle='#000';x.fillRect(0,y,W,46);x.fillStyle='#fff';x.font='bold 32px sans-serif';x.fillText('ROW '+(i+1),16,y+35);x.drawImage(p.strip,0,y+50,W,p.strip.height);y+=p.strip.height+50});
+  const sheet=await blob(c);
+  const b64=(await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(sheet)})).split(',')[1];
+  const {data}=await readPlannerNames({image:b64,rows:group.length,names:[...new Set(people().map(s=>s.name))]});
+  const out=data?.rows;
+  return group.map((p,i)=>Array.isArray(out)?out.find(r=>Number(r?.row)===i+1):null);
+}
+const WHY={'functions/permission-denied':'이 계정은 이름 자동 인식을 쓸 수 없습니다.','functions/unauthenticated':'로그인이 끊겼습니다. 다시 로그인해 주세요.','functions/resource-exhausted':'이름 인식 사용 한도에 걸렸습니다. 잠시 뒤 다시 시도해 주세요.','functions/not-found':'이름 자동 인식 서버가 아직 연결되지 않았습니다.','functions/internal':'이름 자동 인식 서버에 연결하지 못했습니다.'};
+async function readNames(list){
+  if(!list.length)return;
+  if(!people().length){list.forEach(p=>p.state='manual');say(`${list.length}쪽을 나눴습니다. 학생 명단을 불러온 뒤 ‘이름 다시 읽기’를 눌러 주세요.`);$('retry').hidden=false;draw();return}
+  busy=true;$('retry').hidden=true;list.forEach(p=>p.state='wait');draw();let err='',flips=[];
+  const run=async(items,again)=>{
+    for(let i=0;i<items.length&&!err;i+=5){
+      const g=items.slice(i,i+5);say(`이름을 읽는 중 ${Math.min(i+5,items.length)}/${items.length}쪽`);prog((i+1)/items.length);
+      try{const r=await ask(g);for(let j=0;j<g.length;j++){if(r[j]?.upsideDown===true&&!again){await turn(g[j]);flips.push(g[j])}else assign(g[j],r[j])}}
+      catch(e){console.error(e);err=WHY[e?.code]||'이름을 읽는 중 문제가 생겼습니다.'}
+      draw();
+    }
+  };
+  await run(list);if(flips.length)await run(flips,true);
+  list.forEach(p=>{if(p.state==='wait')p.state='manual'});
+  prog(null);busy=false;$('retry').hidden=!list.some(p=>p.state==='manual');
+  say(err?err+' 학생을 직접 선택하거나 다시 읽어 주세요.':`${list.length}쪽의 이름을 읽었습니다. 아래에서 확인해 주세요.`);draw();
+}
+
+/* 확인 목록 */
+const TXT={wait:'읽는 중',match:'이름 일치',unsure:'글씨가 흐려 확인 필요',near:'비슷한 이름으로 추정, 확인 필요',twins:'같은 이름이 여러 명, 선택 필요',unknown:'명단에 없는 이름',none:'이름을 읽지 못함',manual:'학생 선택 필요',picked:'직접 선택함'};
+const dup=p=>p.sid&&pages.some(q=>q!==p&&q.sid===p.sid);
+const fname=p=>{const s=who(p.sid),same=pages.filter(q=>q.ok&&q.sid===p.sid),twin=people().filter(q=>q.name===s.name).length>1;
+  return ($('day').value+'_'+s.name+(twin?'_'+(s.memo||s.id):'')+(same.length>1?'_'+(same.indexOf(p)+1):'')).replace(/[\\/:*?"<>|]/g,'-')+'.jpg'};
+function card(p){
+  const s=who(p.sid),was=!demo&&p.ok&&sent[key(p)],bad=!p.ok&&(p.state!=='match'||dup(p));
+  return `<article class="page${bad?' chk':''}${was?' done':''}" data-p="${p.id}">
+<button class="thumb" data-a="big" aria-label="${esc(p.src)} 크게 보기"><img src="${p.url}" alt=""></button>
+<div><img class="strip" src="${p.surl}" alt="이름 칸"><div class="row"><span class="mute">${esc(p.src)}${p.read?' · 읽은 이름 '+esc(p.read):''}</span><button class="sm" data-a="turn">180도 돌리기</button><button class="sm" data-a="del">빼기</button></div></div>
+<div><div class="state">${p.ok?(was?'보냄':'확인함'):TXT[p.state]}${dup(p)?' · 같은 학생이 2쪽 이상':''}</div>
+<select id="s-${p.id}" data-a="pick" aria-label="학생 선택"><option value="">학생을 선택하세요</option>${people().map(q=>`<option value="${esc(q.id)}"${q.id===p.sid?' selected':''}>${esc(label(q))}</option>`).join('')}</select>
+<div class="row">${!p.ok?`<button class="sm main" data-a="ok"${p.sid?'':' disabled'}>확인</button>`:`<button class="sm" data-a="copy">이미지 복사</button>${s?.chat?`<a class="btn sm" target="_blank" rel="noopener" href="${esc(s.chat)}">채팅방 열기</a>`:'<span class="mute">채팅방 주소 없음</span>'}<button class="sm" data-a="save">이미지 저장</button>${demo?'':`<button class="sm${was?'':' main'}" data-a="sent">${was?'보냄 취소':'보냄으로 표시'}</button>`}`}</div></div></article>`;
+}
+function draw(){
+  $('review').hidden=!pages.length;$('demoNote').hidden=!demo;
+  $('pages').innerHTML=pages.map(card).join('');
+  const ok=pages.filter(p=>p.ok).length,out=demo?0:pages.filter(p=>p.ok&&sent[key(p)]).length;
+  $('sum').textContent=`전체 ${pages.length}쪽, 확인 ${ok}쪽, 보냄 ${out}쪽`;
+  $('zip').disabled=!ok;$('okAll').disabled=!pages.some(p=>!p.ok&&p.state==='match'&&!dup(p));
+  const wd='일월화수목금토'[new Date($('day').value+'T00:00').getDay()]||'',miss=people().filter(s=>(!s.days||s.days.includes(wd))&&!pages.some(p=>p.sid===s.id));
+  $('absent').textContent=miss.length&&pages.length?wd+'요일 참여 학생 중 플래너가 없는 학생: '+miss.map(label).join(', '):'';
+}
+function save(filename,data){
+  const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),60000);say(filename+' 파일을 내려받습니다.');
+}
+async function png(b){const m=await createImageBitmap(b),c=canvas(m.width,m.height);c.getContext('2d').drawImage(m,0,0);return blob(c,'image/png')}
+async function zoom(p){$('big').querySelector('img').src=p.url;$('big').showModal()}
+$('pages').onclick=async e=>{
+  const b=e.target.closest('button[data-a]');if(!b)return;
+  const p=pages.find(q=>q.id===b.closest('.page').dataset.p),a=b.dataset.a;
+  if(a==='big')return zoom(p);
+  if(a==='save')return save(fname(p),p.blob);
+  if(a==='copy'){
+    try{await navigator.clipboard.write([new ClipboardItem({'image/png':png(p.blob)})]);say(who(p.sid).name+' 학생의 이미지를 복사했습니다. 채팅방 입력칸에 Ctrl+V로 붙여넣으세요.');b.textContent='복사됨'}
+    catch(err){zoom(p);say('자동 복사가 막혀 있습니다. 큰 이미지를 오른쪽 버튼으로 눌러 복사해 주세요.')}
+    return;
+  }
+  if(busy)return say('이름을 읽는 중입니다. 끝난 뒤 눌러 주세요.');
+  if(a==='turn'){await turn(p);p.ok=false}
+  if(a==='del')pages=pages.filter(q=>q!==p);
+  if(a==='ok')p.ok=!!p.sid;
+  if(a==='sent'){
+    const k=key(p),had=sent[k];
+    try{had?await deleteDoc(doc(db,'plannerSent',k)):await setDoc(doc(db,'plannerSent',k),{season:SEASON,at:serverTimestamp(),by:auth.currentUser?.email||''});if(had)delete sent[k];else sent[k]=1}
+    catch(err){console.error(err);say('발송 기록을 저장하지 못했습니다. 다시 눌러 주세요.')}
+  }
+  draw();
+};
+$('pages').onchange=e=>{if(e.target.dataset.a!=='pick')return;const p=pages.find(q=>q.id===e.target.closest('.page').dataset.p);p.sid=e.target.value;p.ok=false;p.state=p.sid?'picked':'manual';draw()};
+$('okAll').onclick=()=>{pages.forEach(p=>{if(p.state==='match'&&p.sid&&!dup(p))p.ok=true});draw()};
+$('retry').onclick=()=>{if(!busy)readNames(pages.filter(p=>!p.ok))};
+$('day').onchange=draw;
+$('zip').onclick=async()=>{
+  const list=pages.filter(p=>p.ok),z=new JSZip(),q=v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';
+  list.forEach(p=>z.file(fname(p),p.blob));
+  z.file('발송목록.csv','\ufeff'+['파일,이름,구분,채팅방',...list.map(p=>{const s=who(p.sid);return [fname(p),s.name,s.memo,s.chat].map(q).join(',')})].join('\r\n'));
+  await save($('day').value+'_플래너.zip',await z.generateAsync({type:'blob'}));
+};
+$('close').onclick=()=>$('big').close();
+$('file').onchange=e=>{const f=[...e.target.files];e.target.value='';load(f)};
+$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')};
+$('drop').ondragleave=()=>$('drop').classList.remove('over');
+$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');const f=[...e.dataTransfer.files],c=f.find(x=>/\.csv$/i.test(x.name));if(c){$('sync').scrollIntoView();readCSV(c)}else load(f)};
+
+/* 예시 플래너 */
+$('demo').onclick=async()=>{
+  if(busy)return;if(pages.length&&!demo)return say('작업 중인 쪽이 있습니다. 페이지를 새로 열면 예시를 볼 수 있습니다.');
+  demo=true;pages=[];
+  for(const n of ['김하늘','이도윤','박서아']){
+    const c=canvas(W,1980),x=c.getContext('2d'),t=(s,a,b,f,k='#2a3335')=>{x.font=f+' "IBM Plex Sans KR","Malgun Gothic",sans-serif';x.fillStyle=k;x.fillText(s,a,b)};
+    x.fillStyle='#fff';x.fillRect(0,0,W,1980);
+    ['#7ccb92','#ffb072','#4ba3bc','#4a86d8'].forEach((k,i)=>{x.fillStyle=k;x.fillRect(70,76+i*465,15,465)});
+    t('자기주도학습 플래너',124,175,'bold 64px');t('이 름',160,314,'bold 25px');t('날 짜',726,314,'bold 25px');t('2027 년  1 월  11 일 (월)',820,314,'25px');
+    x.strokeStyle='#9aa5a7';x.lineWidth=2;x.strokeRect(124,268,1200,72);
+    x.font='46px "Nanum Pen Script","Gungsuh","Malgun Gothic",cursive';x.fillStyle='#24408e';x.fillText(n,300,320);
+    t('오늘의 학습 계획',124,640,'bold 34px');t('집중학습 타임라인',124,1075,'bold 34px');
+    for(let i=0;i<4;i++)x.strokeRect(124,670+i*72,1200,72);for(let i=0;i<7;i++)x.strokeRect(124,1100+i*70,1200,70);
+    t('수학 / 개념원리',220,790,'30px','#24408e');t('p.24 ~ p.31',600,790,'30px','#24408e');
+    await addPage(c,'예시 '+(pages.length+1)+'쪽');
+  }
+  draw();readNames(pages);
+};
+
+/* 명단: 관리자 페이지의 윈터스쿨 명단을 실시간으로 읽고, 채팅방 주소만 따로 저장한다 */
+let winter=null,chats=null;
+const one=s=>String(s||'').replace(/\s+/g,' ').trim();
+function rebuild(){
+  if(!winter||!chats)return;
+  const m=new Map();
+  for(const w of winter){
+    if(w.status==='cancel'||!one(w.studentName))continue;
+    const name=one(w.studentName),memo=one(one(w.school)+' '+one(w.grade)),k=name+'|'+memo,s=m.get(k)||{id:w.id,name,memo,days:'',chat:''};
+    s.days=[...'월화수목금'].filter(d=>s.days.includes(d)||(w.days||[]).includes(d)).join('');
+    if(!s.chat&&CHAT.test(chats[w.id]||''))s.chat=chats[w.id];
+    m.set(k,s);
+  }
+  roster=[...m.values()].sort((a,b)=>a.name.localeCompare(b.name,'ko')||a.memo.localeCompare(b.memo,'ko'));
+  if(!demo)pages.forEach(p=>{if(p.sid&&!who(p.sid)){p.sid='';p.ok=false;p.state='manual'}});
+  $('count').textContent=`현재 ${roster.length}명, 채팅방 주소 등록 ${roster.filter(s=>s.chat).length}명.`;
+  drawList();if(!document.activeElement?.closest?.('#pages'))draw();
+}
+function drawList(){
+  if(document.activeElement?.closest?.('#list'))return;
+  $('list').innerHTML=roster.length?roster.map(s=>`<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.memo)}</td><td>${esc(s.days)}</td><td><input id="chat-${esc(s.id)}" data-id="${esc(s.id)}" type="url" aria-label="${esc(s.name)} 채팅방 주소" placeholder="주소 필요" value="${esc(s.chat)}"></td></tr>`).join(''):'<tr><td colspan="4">신청한 학생이 없습니다.</td></tr>';
+}
+async function setChat(s,url){
+  if(url&&!CHAT.test(url))throw Error('카카오 채팅방 주소 형식이 아닙니다.');
+  const o=url&&roster.find(q=>q.id!==s.id&&q.chat===url);if(o)throw Error(label(o)+' 학생에게 이미 등록된 주소입니다.');
+  await setDoc(doc(db,'plannerChats',s.id),{season:SEASON,chat:url,updatedAt:serverTimestamp(),by:auth.currentUser?.email||''});
+  s.chat=url;
+}
+const why=e=>e?.code?'저장하지 못했습니다. 인터넷과 로그인 상태를 확인해 주세요.':e.message;
+$('list').onchange=async e=>{
+  const s=roster.find(q=>q.id===e.target.dataset.id);if(!s)return;
+  try{await setChat(s,e.target.value.trim());$('addMsg').textContent=s.name+' 학생의 주소를 '+(s.chat?'저장했습니다.':'지웠습니다.');draw()}
+  catch(err){console.error(err);$('addMsg').textContent=s.name+': '+why(err);e.target.value=s.chat;$('addMsg').scrollIntoView({block:'center'})}
+};
+$('list').addEventListener('focusout',()=>setTimeout(drawList));
+$('pages').addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement?.closest?.('#pages'))draw()}));
+$('add').onclick=async()=>{
+  let n=0;const bad=[],msg=[];$('add').disabled=true;
+  for(const l of $('paste').value.split(/\r?\n/)){
+    if(!l.trim())continue;
+    const c=l.split(/[\t,]/).map(one).filter(Boolean),url=c.find(v=>/^https?:/i.test(v))||'',rest=c.filter(v=>v!==url),name=rest[0]||'',memo=rest.slice(1).join(' ');
+    if(name==='이름')continue;
+    let f=roster.filter(s=>norm(s.name)===norm(name));if(memo&&f.length>1)f=f.filter(s=>s.memo===memo);
+    try{if(!url)throw Error('주소가 없습니다.');if(f.length!==1)throw Error(f.length?'같은 이름이 여러 명입니다.':'명단에 없는 이름입니다.');await setChat(f[0],url);n++}
+    catch(e){console.error(e);bad.push(l);msg.push((name||'이름 없음')+': '+why(e))}
+  }
+  $('add').disabled=false;$('paste').value=bad.join('\n');$('addMsg').textContent=n+'명 등록.'+(msg.length?' 남은 줄: '+msg.join(' '):'');rebuild();draw();
+};
+
+/* 로그인 */
+let subs=[];
+$('loginForm').onsubmit=async e=>{e.preventDefault();$('err').textContent='';try{await signInWithEmailAndPassword(auth,$('email').value.trim(),$('pw').value);$('pw').value=''}catch(err){$('err').textContent=err?.code==='auth/network-request-failed'?'인터넷 연결을 확인해 주세요.':'이메일 또는 비밀번호를 확인해 주세요.'}};
+$('logout').onclick=()=>signOut(auth);
+onAuthStateChanged(auth,u=>{
+  subs.forEach(f=>f());subs=[];winter=chats=null;roster=[];sent={};pages=[];demo=false;$('dbErr').hidden=true;$('paste').value='';say('');
+  $('login').hidden=!!u;$('app').hidden=!u;$('list').innerHTML='';draw();if(!u)return;
+  $('who').textContent=u.email;$('count').textContent='명단을 불러오는 중입니다.';
+  const bad=n=>e=>{console.error(e);if(!auth.currentUser)return;$('dbErr').hidden=false;$('dbErr').textContent=e.code==='permission-denied'?n+'을 볼 권한이 없습니다. 관리자 계정인지, Firebase 보안 규칙이 게시되었는지 확인해 주세요.':n+'을 불러오지 못했습니다. 새로고침해 주세요.'};
+  const on=(c,f,n)=>subs.push(onSnapshot(query(collection(db,c),where('season','==',SEASON)),f,bad(n)));
+  on('winterSchool',s=>{winter=s.docs.map(d=>({...d.data(),id:d.id}));rebuild()},'윈터스쿨 명단');
+  on('plannerChats',s=>{chats={};s.docs.forEach(d=>chats[d.id]=d.data().chat);rebuild()},'채팅방 주소 목록');
+  on('plannerSent',s=>{sent={};s.docs.forEach(d=>sent[d.id]=1);if(!document.activeElement?.closest?.('#pages'))draw()},'발송 기록');
+});
+</script>
+</body>
+</html>
