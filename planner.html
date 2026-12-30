@@ -255,7 +255,7 @@ function card(p){
 <div><img class="strip" src="${p.surl}" alt="이름 칸"><div class="row"><span class="mute">${esc(p.src)}${p.read?' · 읽은 이름 '+esc(p.read):''}</span><button class="sm" data-a="turn">180도 돌리기</button><button class="sm" data-a="del">빼기</button></div></div>
 <div><div class="state">${p.ok?(was?'보냄':'확인함'):TXT[p.state]}${dup(p)?' · 같은 학생이 2쪽 이상':''}</div>
 <select id="s-${p.id}" data-a="pick" aria-label="학생 선택"><option value="">학생을 선택하세요</option>${people().map(q=>`<option value="${esc(q.id)}"${q.id===p.sid?' selected':''}>${esc(label(q))}</option>`).join('')}</select>
-<div class="row">${!p.ok?`<button class="sm main" data-a="ok"${p.sid?'':' disabled'}>확인</button>`:`${s?.chat?`<a class="btn sm${was||p.went?'':' main'}" data-a="go" target="_blank" rel="noopener" href="${esc(s.chat)}">저장하고 채팅방 열기</a>`:'<span class="mute">채팅방 주소 없음</span>'}<button class="sm" data-a="save">이미지 저장</button>${demo?'':`<button class="sm${!was&&(p.went||!s?.chat)?' main':''}" data-a="sent">${was?'보냄 취소':'보냄으로 표시'}</button>`}`}</div>${p.ok&&p.went&&!was?`<p class="mute">채팅방의 클립 모양 버튼을 눌러 <b>${esc(fname(p))}</b> 파일을 첨부하세요. 보낸 뒤 ‘보냄으로 표시’를 누릅니다.</p>`:''}</div></article>`;
+<div class="row">${!p.ok?`<button class="sm main" data-a="ok"${p.sid?'':' disabled'}>확인</button>`:`${s?.chat?`<a class="btn sm${was||p.went?'':' main'}" data-a="go" target="_blank" rel="noopener" href="${esc(s.chat)}">복사하고 채팅방 열기</a>`:'<span class="mute">채팅방 주소 없음</span>'}<button class="sm" data-a="save">이미지 저장</button>${demo?'':`<button class="sm${!was&&(p.went||!s?.chat)?' main':''}" data-a="sent">${was?'보냄 취소':'보냄으로 표시'}</button>`}`}</div>${p.ok&&p.went&&!was?`<p class="mute">채팅창에서 Ctrl+V를 누르세요. 붙여넣기 확장이 없는 PC에서는 클립 버튼으로 <b>${esc(fname(p))}</b> 파일을 첨부합니다. 보낸 뒤 ‘보냄으로 표시’를 누릅니다.</p>`:''}</div></article>`;
 }
 function draw(){
   $('review').hidden=!pages.length;$('demoNote').hidden=!demo;
@@ -270,6 +270,7 @@ function save(filename,data){
   const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),60000);say(filename+' 파일을 내려받습니다.');
 }
+async function png(b){const m=await createImageBitmap(b),c=canvas(m.width,m.height);c.getContext('2d').drawImage(m,0,0);return blob(c,'image/png')}
 async function zoom(p){$('big').querySelector('img').src=p.url;$('big').showModal()}
 $('pages').onclick=async e=>{
   const b=e.target.closest('button[data-a],a[data-a]');if(!b)return;
@@ -277,11 +278,15 @@ $('pages').onclick=async e=>{
   if(a==='big')return zoom(p);
   if(a==='save')return save(fname(p),p.blob);
   if(a==='go'){
-    // 팝업이 막히면 링크 기본 동작으로 새 탭에 열린다
+    e.preventDefault();let copied=true;
+    // 팝업이 뜨면 이 창이 초점을 잃어 복사가 막히므로 복사를 먼저 끝낸다
+    try{await navigator.clipboard.write([new ClipboardItem({'image/png':png(p.blob)})])}catch(err){console.error(err);copied=false}
     const w=window.open('','_blank',`popup,width=480,height=800,left=${(screen.availLeft||0)+Math.round(screen.availWidth*.08)},top=${(screen.availTop||0)+60}`);
-    if(w){e.preventDefault();w.opener=null;w.location.href=b.href}
-    save(fname(p),p.blob);if(!w)say('팝업이 막혀 새 탭으로 열었습니다. 주소창 오른쪽의 팝업 차단 표시에서 허용해 주세요.');
-    p.went=true;return setTimeout(draw);
+    if(w){w.opener=null;w.location.href=b.href}
+    save(fname(p),p.blob);
+    if(!w)return say('팝업이 막혔습니다. 주소창 오른쪽의 팝업 차단 표시에서 허용한 뒤 다시 눌러 주세요.');
+    say(who(p.sid).name+(copied?' 학생의 이미지를 복사하고 저장했습니다.':' 학생의 이미지를 저장했습니다. 복사는 되지 않아 클립 버튼으로 첨부해야 합니다.'));
+    p.went=true;return draw();
   }
   if(busy)return say('이름을 읽는 중입니다. 끝난 뒤 눌러 주세요.');
   if(a==='turn'){await turn(p);p.ok=p.went=false}
