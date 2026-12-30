@@ -81,7 +81,7 @@ td input{min-width:220px}
 </div>
 <div id="app" hidden>
 <header><div class="top"><h1>윈터스쿨 플래너 발송</h1><div class="row"><span id="who" class="mute"></span><a class="btn sm" href="admin.html#winter">윈터스쿨 명단 관리</a><button id="logout" class="sm">로그아웃</button></div></div>
-<p class="mute">스캔 PDF를 올리면 이름을 읽어 학생별 이미지로 나눕니다. 카카오톡 전송은 확인 후 채팅방에서 직접 합니다.</p>
+<p class="mute">스캔 PDF를 올리면 이름을 읽어 학생별 이미지로 나눕니다. [발송하기]를 누르면 그 학생의 카카오 채팅방에 첨부됩니다.</p>
 <div id="dbErr" class="note" role="alert" hidden></div>
 </header>
 <main>
@@ -97,10 +97,10 @@ td input{min-width:220px}
 
 <section id="review" hidden>
 <h2>이름 확인과 발송</h2>
-<p class="mute">다른 학부모에게 잘못 보내지 않도록 이름 칸과 선택된 학생이 같은지 확인하고 ‘확인’을 눌러 주세요. 확인한 쪽만 저장하고 보낼 수 있습니다.</p>
+<p class="mute">다른 학부모에게 잘못 보내지 않도록 이름 칸과 학생 이름이 같은지 보고 [발송하기]를 눌러 주세요. 누르면 추가 확인 없이 바로 보냅니다.</p>
 <div id="demoNote" class="note" hidden>예시 화면입니다. 이름과 필기는 모두 지어낸 것이며 저장되지 않습니다.</div>
 <div id="sum"></div>
-<div class="row"><button id="okAll">이름이 일치한 쪽 모두 확인</button><button id="zip" class="main">학생별 이미지 저장 (ZIP)</button><button id="retry" hidden>이름 다시 읽기</button></div>
+<div class="row"><button id="zip">학생별 이미지 저장 (ZIP)</button><button id="retry" hidden>이름 다시 읽기</button></div>
 <p id="absent" class="mute" style="margin-top:12px"></p>
 <div id="pages"></div>
 </section>
@@ -207,7 +207,7 @@ const norm=s=>String(s||'').replace(/\s/g,'').replace(/[A-Za-z]$/,'');
 function assign(p,r){
   p.read=norm(r?.name);
   const same=people().filter(s=>norm(s.name)===p.read),near=people().filter(s=>norm(s.name)===norm(r?.closest));
-  p.sid='';p.ok=false;
+  p.sid='';p.choose=p.went=false;
   if(!p.read)p.state='none';
   else if(same.length>1)p.state='twins';
   else if(same.length===1){p.sid=same[0].id;p.state=r.clear===true?'match':'unsure'}
@@ -246,23 +246,23 @@ async function readNames(list){
 /* 확인 목록 */
 const TXT={wait:'읽는 중',match:'이름 일치',unsure:'글씨가 흐려 확인 필요',near:'비슷한 이름으로 추정, 확인 필요',twins:'같은 이름이 여러 명, 선택 필요',unknown:'명단에 없는 이름',none:'이름을 읽지 못함',manual:'학생 선택 필요',picked:'직접 선택함'};
 const dup=p=>p.sid&&pages.some(q=>q!==p&&q.sid===p.sid);
-const fname=p=>{const s=who(p.sid),same=pages.filter(q=>q.ok&&q.sid===p.sid),twin=people().filter(q=>q.name===s.name).length>1;
+const fname=p=>{const s=who(p.sid),same=pages.filter(q=>q.sid===p.sid),twin=people().filter(q=>q.name===s.name).length>1;
   return ($('day').value+'_'+s.name+(twin?'_'+(s.memo||s.id):'')+(same.length>1?'_'+(same.indexOf(p)+1):'')).replace(/[\\/:*?"<>|]/g,'-')+'.jpg'};
+const isSent=p=>!demo&&!!p.sid&&!!sent[key(p)];
 function card(p){
-  const s=who(p.sid),was=!demo&&p.ok&&sent[key(p)],bad=!p.ok&&(p.state!=='match'||dup(p));
+  const s=who(p.sid),was=isSent(p),bad=!was&&(p.state!=='match'||dup(p)),pick=!s||p.choose;
   return `<article class="page${bad?' chk':''}${was?' done':''}" data-p="${p.id}">
 <button class="thumb" data-a="big" aria-label="${esc(p.src)} 크게 보기"><img src="${p.url}" alt=""></button>
 <div><img class="strip" src="${p.surl}" alt="이름 칸"><div class="row"><span class="mute">${esc(p.src)}${p.read?' · 읽은 이름 '+esc(p.read):''}</span><button class="sm" data-a="turn">180도 돌리기</button><button class="sm" data-a="del">빼기</button></div></div>
-<div><div class="state">${p.ok?(was?'보냄':'확인함'):TXT[p.state]}${dup(p)?' · 같은 학생이 2쪽 이상':''}</div>
-<select id="s-${p.id}" data-a="pick" aria-label="학생 선택"><option value="">학생을 선택하세요</option>${people().map(q=>`<option value="${esc(q.id)}"${q.id===p.sid?' selected':''}>${esc(label(q))}</option>`).join('')}</select>
-<div class="row">${!p.ok?`<button class="sm main" data-a="ok"${p.sid?'':' disabled'}>확인</button>`:`${s?.chat?`<a class="btn sm${was||p.went?'':' main'}" data-a="go" target="_blank" rel="noopener" href="${esc(s.chat)}">채팅방에 보내기</a>`:'<span class="mute">채팅방 주소 없음</span>'}<button class="sm" data-a="save">이미지 저장</button>${demo?'':`<button class="sm${!was&&(p.went||!s?.chat)?' main':''}" data-a="sent">${was?'보냄 취소':'보냄으로 표시'}</button>`}`}</div>${p.ok&&p.went&&!was?`<p class="mute">채팅방 창에 이미지가 뜨면 이름을 확인하고 Enter를 누르세요. 뜨지 않으면 Ctrl+V를 누르거나, [이미지 저장] 후 클립 버튼으로 첨부합니다. 보낸 뒤 ‘보냄으로 표시’를 누릅니다.</p>`:''}</div></article>`;
+<div><div class="state">${p.sending?'보내는 중':was?'발송됨':TXT[p.state]}${dup(p)?' · 같은 학생이 2쪽 이상':''}</div>
+${pick?`<select id="s-${p.id}" data-a="pick" aria-label="학생 선택"><option value="">학생을 선택하세요</option>${people().map(q=>`<option value="${esc(q.id)}"${q.id===p.sid?' selected':''}>${esc(label(q))}</option>`).join('')}</select>`:`<div><b>${esc(label(s))}</b></div>`}
+<div class="row">${s?`<button class="sm${was||p.went?'':' main'}" data-a="go"${s.chat&&!p.sending?'':' disabled'}>${was?'다시 발송':'발송하기'}</button><button class="sm" data-a="choose"${p.sending?' disabled':''}>${p.choose?'선택 취소':'다른 학생 선택하기'}</button><button class="sm" data-a="save">이미지 저장</button>${!demo&&!p.sending&&(was||p.went||!s.chat)?`<button class="sm${p.went&&!was?' main':''}" data-a="sent">${was?'발송됨 취소':'발송됨으로 표시'}</button>`:''}`:''}</div>${s&&!s.chat?'<p class="mute">채팅방 주소가 없습니다. 아래 명단에서 등록해 주세요.</p>':''}${p.went&&!was?'<p class="mute">채팅창에서 Ctrl+V를 누르거나, [이미지 저장] 후 클립 버튼으로 첨부하세요. 보낸 뒤 [발송됨으로 표시]를 누릅니다.</p>':''}</div></article>`;
 }
 function draw(){
   $('review').hidden=!pages.length;$('demoNote').hidden=!demo;
   $('pages').innerHTML=pages.map(card).join('');
-  const ok=pages.filter(p=>p.ok).length,out=demo?0:pages.filter(p=>p.ok&&sent[key(p)]).length;
-  $('sum').textContent=`전체 ${pages.length}쪽, 확인 ${ok}쪽, 보냄 ${out}쪽`;
-  $('zip').disabled=!ok;$('okAll').disabled=!pages.some(p=>!p.ok&&p.state==='match'&&!dup(p));
+  $('sum').textContent=`전체 ${pages.length}쪽, 발송됨 ${pages.filter(isSent).length}쪽`;
+  $('zip').disabled=!pages.some(p=>p.sid);
   const wd='일월화수목금토'[new Date($('day').value+'T00:00').getDay()]||'',miss=people().filter(s=>(!s.days||s.days.includes(wd))&&!pages.some(p=>p.sid===s.id));
   $('absent').textContent=miss.length&&pages.length?wd+'요일 참여 학생 중 플래너가 없는 학생: '+miss.map(label).join(', '):'';
 }
@@ -270,48 +270,65 @@ function save(filename,data){
   const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),60000);say(filename+' 파일을 내려받습니다.');
 }
-/* 붙여넣기 확장이 있으면 이미지를 이 채팅방 앞으로 넘긴다. 없으면 0.7초 뒤 false */
-async function handoff(chat,name,b){
-  const image=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=()=>no(f.error);f.readAsDataURL(b)}),id=crypto.randomUUID();
+/* 붙여넣기 확장이 있으면 이미지를 이 채팅방 앞으로 넘긴다. 쉬던 확장이 깨어나는 데 몇 초 걸릴 수 있다 */
+async function handoff(id,chat,name,b){
+  const image=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=()=>no(f.error);f.readAsDataURL(b)});
   return new Promise(ok=>{
-    const end=v=>{removeEventListener('message',on);clearTimeout(t);ok(v)},on=e=>{if(e.source===window&&e.data?.type==='planner-handoff-done'&&e.data.id===id)end(e.data.ok)},t=setTimeout(end,700,false);
+    const end=v=>{removeEventListener('message',on);clearTimeout(t);ok(v)},on=e=>{if(e.source===window&&e.data?.type==='planner-handoff-done'&&e.data.id===id)end(e.data.ok)},t=setTimeout(end,10000,false);
     addEventListener('message',on);postMessage({type:'planner-handoff',id,chat,name,image},location.origin);
   });
+}
+/* 확장이 채팅방에 첨부한 결과. 2분 안에 소식이 없으면 넘긴 이미지를 거둬들이고 false */
+const result=id=>new Promise(ok=>{
+  const end=v=>{removeEventListener('message',on);clearTimeout(t);ok(v)},on=e=>{if(e.source===window&&e.data?.type==='planner-result'&&e.data.id===id)end(e.data.ok)},t=setTimeout(()=>{recall(id);end(false)},120000);
+  addEventListener('message',on);
+});
+const recall=id=>postMessage({type:'planner-cancel',id},location.origin);
+const SID=crypto.randomUUID();
+async function mark(k,on){
+  try{on?await setDoc(doc(db,'plannerSent',k),{season:SEASON,at:serverTimestamp(),by:auth.currentUser?.email||''}):await deleteDoc(doc(db,'plannerSent',k));if(on)sent[k]=1;else delete sent[k];return true}
+  catch(err){console.error(err);say('발송 기록을 저장하지 못했습니다. [발송됨으로 표시]를 다시 눌러 주세요.');return false}
+}
+async function sendOut(p){
+  const s=who(p.sid),k=key(p),id=SID+p.id,name=s.name;
+  p.choose=p.went=false;
+  const auto=!!document.documentElement.dataset.plannerPaste;let copied=false; // 확장이 남기는 표시
+  // 확장이 없는 PC: 팝업이 뜨면 초점을 잃어 복사가 막히므로 복사를 먼저 끝낸다
+  if(!auto)try{await navigator.clipboard.write([new ClipboardItem({'image/png':png(p.blob)})]);copied=true}catch(err){console.error(err)}
+  const w=window.open('','_blank',`popup,width=480,height=800,left=${(screen.availLeft||0)+Math.round(screen.availWidth*.08)},top=${(screen.availTop||0)+60}`);
+  if(!w){p.sending=false;say('팝업이 막혔습니다. 주소창 오른쪽의 팝업 차단 표시에서 허용한 뒤 다시 눌러 주세요.');return draw()}
+  w.opener=null;
+  if(auto){
+    say(name+' 학생에게 보내는 중입니다.');draw();
+    if(!await handoff(id,s.chat,fname(p),p.blob)){recall(id);w.close();p.sending=false;say('붙여넣기 확장이 응답하지 않습니다. 이 페이지를 새로고침한 뒤 다시 보내 주세요.');return draw()}
+    const done=result(id);w.location.href=s.chat;
+    if(await done){p.sending=false;if(await mark(k,true))say(name+' 학생에게 발송했습니다.');else p.went=true;return draw()}
+    say(name+' 학생의 채팅방에 첨부하지 못했습니다. 채팅방 창을 확인해 주세요.');
+  }else say(name+(copied?' 학생의 이미지를 복사했습니다. 채팅창에서 Ctrl+V를 누르세요.':' 학생의 이미지를 복사하지 못했습니다. [이미지 저장]을 누른 뒤 클립 버튼으로 첨부해 주세요.'));
+  if(!auto)w.location.href=s.chat;
+  p.sending=false;p.went=true;draw();
 }
 async function png(b){const m=await createImageBitmap(b),c=canvas(m.width,m.height);c.getContext('2d').drawImage(m,0,0);return blob(c,'image/png')}
 async function zoom(p){$('big').querySelector('img').src=p.url;$('big').showModal()}
 $('pages').onclick=async e=>{
-  const b=e.target.closest('button[data-a],a[data-a]');if(!b)return;
+  const b=e.target.closest('button[data-a]');if(!b)return;
   const p=pages.find(q=>q.id===b.closest('.page').dataset.p),a=b.dataset.a;
   if(a==='big')return zoom(p);
   if(a==='save')return save(fname(p),p.blob);
-  if(a==='go'){
-    e.preventDefault();let copied=true;const auto=await handoff(b.href,fname(p),p.blob);
-    // 팝업이 뜨면 이 창이 초점을 잃어 복사가 막히므로 복사를 먼저 끝낸다
-    try{await navigator.clipboard.write([new ClipboardItem({'image/png':png(p.blob)})])}catch(err){console.error(err);copied=false}
-    const w=window.open('','_blank',`popup,width=480,height=800,left=${(screen.availLeft||0)+Math.round(screen.availWidth*.08)},top=${(screen.availTop||0)+60}`);
-    if(w){w.opener=null;w.location.href=b.href}
-    if(!w)return say('팝업이 막혔습니다. 주소창 오른쪽의 팝업 차단 표시에서 허용한 뒤 다시 눌러 주세요.');
-    say(who(p.sid).name+(auto?' 학생의 이미지를 채팅방으로 넘겼습니다. 채팅방 창에서 확인하고 Enter를 누르세요.':copied?' 학생의 이미지를 복사했습니다. 채팅창에서 Ctrl+V를 누르세요.':' 학생의 이미지를 복사하지 못했습니다. [이미지 저장]을 누른 뒤 클립 버튼으로 첨부해 주세요.'));
-    p.went=true;return draw();
-  }
   if(busy)return say('이름을 읽는 중입니다. 끝난 뒤 눌러 주세요.');
-  if(a==='turn'){await turn(p);p.ok=p.went=false}
+  if(p.sending)return say('보내는 중입니다. 끝난 뒤 눌러 주세요.');
+  if(a==='go'){p.sending=true;b.disabled=true;return sendOut(p).catch(err=>{console.error(err);p.sending=false;p.went=true;say('보내지 못했습니다. 다시 눌러 주세요.');draw()})}
+  if(a==='choose')p.choose=!p.choose;
+  if(a==='turn'){await turn(p);p.went=false}
   if(a==='del')pages=pages.filter(q=>q!==p);
-  if(a==='ok')p.ok=!!p.sid;
-  if(a==='sent'){
-    const k=key(p),had=sent[k];
-    try{had?await deleteDoc(doc(db,'plannerSent',k)):await setDoc(doc(db,'plannerSent',k),{season:SEASON,at:serverTimestamp(),by:auth.currentUser?.email||''});if(had)delete sent[k];else sent[k]=1}
-    catch(err){console.error(err);say('발송 기록을 저장하지 못했습니다. 다시 눌러 주세요.')}
-  }
+  if(a==='sent')await mark(key(p),!isSent(p));
   draw();
 };
-$('pages').onchange=e=>{if(e.target.dataset.a!=='pick')return;const p=pages.find(q=>q.id===e.target.closest('.page').dataset.p);p.sid=e.target.value;p.ok=p.went=false;p.state=p.sid?'picked':'manual';draw()};
-$('okAll').onclick=()=>{pages.forEach(p=>{if(p.state==='match'&&p.sid&&!dup(p))p.ok=true});draw()};
-$('retry').onclick=()=>{if(!busy)readNames(pages.filter(p=>!p.ok))};
+$('pages').onchange=e=>{if(e.target.dataset.a!=='pick')return;const p=pages.find(q=>q.id===e.target.closest('.page').dataset.p);p.sid=e.target.value;p.choose=p.went=false;p.state=p.sid?'picked':'manual';draw()};
+$('retry').onclick=()=>{if(!busy)readNames(pages.filter(p=>p.state!=='picked'&&!p.sending&&!isSent(p)))};
 $('day').onchange=draw;
 $('zip').onclick=async()=>{
-  const list=pages.filter(p=>p.ok),z=new JSZip(),q=v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';
+  const list=pages.filter(p=>p.sid),z=new JSZip(),q=v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';
   list.forEach(p=>z.file(fname(p),p.blob));
   z.file('발송목록.csv','\ufeff'+['파일,이름,구분,채팅방',...list.map(p=>{const s=who(p.sid);return [fname(p),s.name,s.memo,s.chat].map(q).join(',')})].join('\r\n'));
   await save($('day').value+'_플래너.zip',await z.generateAsync({type:'blob'}));
@@ -355,7 +372,7 @@ function rebuild(){
     m.set(k,s);
   }
   roster=[...m.values()].sort((a,b)=>a.name.localeCompare(b.name,'ko')||a.memo.localeCompare(b.memo,'ko'));
-  if(!demo)pages.forEach(p=>{if(p.sid&&!who(p.sid)){p.sid='';p.ok=false;p.state='manual'}});
+  if(!demo)pages.forEach(p=>{if(p.sid&&!who(p.sid)){p.sid='';p.choose=p.went=false;p.state='manual'}});
   $('count').textContent=`현재 ${roster.length}명, 채팅방 주소 등록 ${roster.filter(s=>s.chat).length}명.`;
   drawList();if(!document.activeElement?.closest?.('#pages'))draw();
 }
