@@ -278,7 +278,7 @@ $('pages').onclick=async e=>{
   if(a==='save')return save(fname(p),p.blob);
   if(a==='go'){
     // 팝업이 막히면 링크 기본 동작으로 새 탭에 열린다
-    const w=window.open('','_blank',`popup,width=480,height=800,left=${Math.max(0,screen.availWidth-500)},top=40`);
+    const w=window.open('','_blank',`popup,width=480,height=800,left=${(screen.availLeft||0)+Math.round(screen.availWidth*.08)},top=${(screen.availTop||0)+60}`);
     if(w){e.preventDefault();w.opener=null;w.location.href=b.href}
     save(fname(p),p.blob);if(!w)say('팝업이 막혀 새 탭으로 열었습니다. 주소창 오른쪽의 팝업 차단 표시에서 허용해 주세요.');
     p.went=true;return setTimeout(draw);
